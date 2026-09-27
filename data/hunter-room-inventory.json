@@ -1,0 +1,1500 @@
+[
+  {
+    "room": "Baker BTB220",
+    "building": "Baker Building",
+    "floor": 2,
+    "normalizedRoomName": "baker-btb220",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB230",
+    "building": "Baker Building",
+    "floor": 2,
+    "normalizedRoomName": "baker-btb230",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB330",
+    "building": "Baker Building",
+    "floor": 3,
+    "normalizedRoomName": "baker-btb330",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB420",
+    "building": "Baker Building",
+    "floor": 4,
+    "normalizedRoomName": "baker-btb420",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB460",
+    "building": "Baker Building",
+    "floor": 4,
+    "normalizedRoomName": "baker-btb460",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB620",
+    "building": "Baker Building",
+    "floor": 6,
+    "normalizedRoomName": "baker-btb620",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Baker BTB680",
+    "building": "Baker Building",
+    "floor": 6,
+    "normalizedRoomName": "baker-btb680",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E109",
+    "building": "East Building",
+    "floor": 1,
+    "normalizedRoomName": "east-bldg-e109",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E402",
+    "building": "East Building",
+    "floor": 4,
+    "normalizedRoomName": "east-bldg-e402",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E511",
+    "building": "East Building",
+    "floor": 5,
+    "normalizedRoomName": "east-bldg-e511",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E512",
+    "building": "East Building",
+    "floor": 5,
+    "normalizedRoomName": "east-bldg-e512",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E602A",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e602a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E617",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e617",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E618A",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e618a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E619A",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e619a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E620A",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e620a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E631A",
+    "building": "East Building",
+    "floor": 6,
+    "normalizedRoomName": "east-bldg-e631a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E819",
+    "building": "East Building",
+    "floor": 8,
+    "normalizedRoomName": "east-bldg-e819",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E920",
+    "building": "East Building",
+    "floor": 9,
+    "normalizedRoomName": "east-bldg-e920",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E921",
+    "building": "East Building",
+    "floor": 9,
+    "normalizedRoomName": "east-bldg-e921",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E922",
+    "building": "East Building",
+    "floor": 9,
+    "normalizedRoomName": "east-bldg-e922",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E1203",
+    "building": "East Building",
+    "floor": 12,
+    "normalizedRoomName": "east-bldg-e1203",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E1218",
+    "building": "East Building",
+    "floor": 12,
+    "normalizedRoomName": "east-bldg-e1218",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E1431",
+    "building": "East Building",
+    "floor": 14,
+    "normalizedRoomName": "east-bldg-e1431",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg E1442",
+    "building": "East Building",
+    "floor": 14,
+    "normalizedRoomName": "east-bldg-e1442",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg EB118",
+    "building": "East Building",
+    "floor": 1,
+    "normalizedRoomName": "east-bldg-eb118",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "East Bldg EB121",
+    "building": "East Building",
+    "floor": 1,
+    "normalizedRoomName": "east-bldg-eb121",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 118",
+    "building": "North Building",
+    "floor": 1,
+    "normalizedRoomName": "north-bldg-118",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 305",
+    "building": "North Building",
+    "floor": 3,
+    "normalizedRoomName": "north-bldg-305",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 306",
+    "building": "North Building",
+    "floor": 3,
+    "normalizedRoomName": "north-bldg-306",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 320",
+    "building": "North Building",
+    "floor": 3,
+    "normalizedRoomName": "north-bldg-320",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 404",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-404",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 405",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-405",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 406",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-406",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 407",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-407",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 424",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-424",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 431",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-431",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 436",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-436",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 470D",
+    "building": "North Building",
+    "floor": 4,
+    "normalizedRoomName": "north-bldg-470d",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 502",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-502",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 503",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-503",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 503A",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-503a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 504",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-504",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 506",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-506",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 507",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-507",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 510",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-510",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 531",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-531",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 535",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-535",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 536",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-536",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 537",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-537",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 543",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-543",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 544",
+    "building": "North Building",
+    "floor": 5,
+    "normalizedRoomName": "north-bldg-544",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 612",
+    "building": "North Building",
+    "floor": 6,
+    "normalizedRoomName": "north-bldg-612",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 635A",
+    "building": "North Building",
+    "floor": 6,
+    "normalizedRoomName": "north-bldg-635a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 710",
+    "building": "North Building",
+    "floor": 7,
+    "normalizedRoomName": "north-bldg-710",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 712",
+    "building": "North Building",
+    "floor": 7,
+    "normalizedRoomName": "north-bldg-712",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 717",
+    "building": "North Building",
+    "floor": 7,
+    "normalizedRoomName": "north-bldg-717",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 730",
+    "building": "North Building",
+    "floor": 7,
+    "normalizedRoomName": "north-bldg-730",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 812",
+    "building": "North Building",
+    "floor": 8,
+    "normalizedRoomName": "north-bldg-812",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 926C",
+    "building": "North Building",
+    "floor": 9,
+    "normalizedRoomName": "north-bldg-926c",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 937",
+    "building": "North Building",
+    "floor": 9,
+    "normalizedRoomName": "north-bldg-937",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 938",
+    "building": "North Building",
+    "floor": 9,
+    "normalizedRoomName": "north-bldg-938",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001A",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001B",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001b",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001C",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001c",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001D",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001d",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001E",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001e",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1001F",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1001f",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1004",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1004",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1021",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1021",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1022",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1022",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1028",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1028",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1036",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1036",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1090B-1",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1090b-1",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1090B-2",
+    "building": "North Building",
+    "floor": 10,
+    "normalizedRoomName": "north-bldg-1090b-2",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1239",
+    "building": "North Building",
+    "floor": 12,
+    "normalizedRoomName": "north-bldg-1239",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1305G",
+    "building": "North Building",
+    "floor": 13,
+    "normalizedRoomName": "north-bldg-1305g",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1311",
+    "building": "North Building",
+    "floor": 13,
+    "normalizedRoomName": "north-bldg-1311",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1318",
+    "building": "North Building",
+    "floor": 13,
+    "normalizedRoomName": "north-bldg-1318",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1403",
+    "building": "North Building",
+    "floor": 14,
+    "normalizedRoomName": "north-bldg-1403",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1404B",
+    "building": "North Building",
+    "floor": 14,
+    "normalizedRoomName": "north-bldg-1404b",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1501",
+    "building": "North Building",
+    "floor": 15,
+    "normalizedRoomName": "north-bldg-1501",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1502",
+    "building": "North Building",
+    "floor": 15,
+    "normalizedRoomName": "north-bldg-1502",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1503",
+    "building": "North Building",
+    "floor": 15,
+    "normalizedRoomName": "north-bldg-1503",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1516",
+    "building": "North Building",
+    "floor": 15,
+    "normalizedRoomName": "north-bldg-1516",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1527",
+    "building": "North Building",
+    "floor": 15,
+    "normalizedRoomName": "north-bldg-1527",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1602",
+    "building": "North Building",
+    "floor": 16,
+    "normalizedRoomName": "north-bldg-1602",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 1603",
+    "building": "North Building",
+    "floor": 16,
+    "normalizedRoomName": "north-bldg-1603",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 11005",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11005",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 11083",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11083",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg 11106",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11106",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C002",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c002",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C004",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c004",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C101",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c101",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C102",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c102",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C103",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c103",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C104",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c104",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C106",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c106",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C107",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c107",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C108",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c108",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C109",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c109",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C110",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c110",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C111",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c111",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C112",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c112",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C113",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c113",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C114",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c114",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Roosevelt 202",
+    "building": "Roosevelt House",
+    "floor": 2,
+    "normalizedRoomName": "roosevelt-202",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Roosevelt 204",
+    "building": "Roosevelt House",
+    "floor": 2,
+    "normalizedRoomName": "roosevelt-204",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Roosevelt 304",
+    "building": "Roosevelt House",
+    "floor": 3,
+    "normalizedRoomName": "roosevelt-304",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 115",
+    "building": "Silberman",
+    "floor": 1,
+    "normalizedRoomName": "silberman-115",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 201",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-201",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 212",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-212",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 214",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-214",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 215",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-215",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 216",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-216",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 217",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-217",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 218",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-218",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 220",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-220",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 221",
+    "building": "Silberman",
+    "floor": 2,
+    "normalizedRoomName": "silberman-221",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 322",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-322",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 324",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-324",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 326",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-326",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 327",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-327",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 328",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-328",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 329",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-329",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "Silberman 331",
+    "building": "Silberman",
+    "floor": 3,
+    "normalizedRoomName": "silberman-331",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 109",
+    "building": "Thomas Hunter Hall",
+    "floor": 1,
+    "normalizedRoomName": "thomhunter-109",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 118",
+    "building": "Thomas Hunter Hall",
+    "floor": 1,
+    "normalizedRoomName": "thomhunter-118",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 405",
+    "building": "Thomas Hunter Hall",
+    "floor": 4,
+    "normalizedRoomName": "thomhunter-405",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 407",
+    "building": "Thomas Hunter Hall",
+    "floor": 4,
+    "normalizedRoomName": "thomhunter-407",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 408",
+    "building": "Thomas Hunter Hall",
+    "floor": 4,
+    "normalizedRoomName": "thomhunter-408",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 412",
+    "building": "Thomas Hunter Hall",
+    "floor": 4,
+    "normalizedRoomName": "thomhunter-412",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 414",
+    "building": "Thomas Hunter Hall",
+    "floor": 4,
+    "normalizedRoomName": "thomhunter-414",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 518",
+    "building": "Thomas Hunter Hall",
+    "floor": 5,
+    "normalizedRoomName": "thomhunter-518",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 520",
+    "building": "Thomas Hunter Hall",
+    "floor": 5,
+    "normalizedRoomName": "thomhunter-520",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 601",
+    "building": "Thomas Hunter Hall",
+    "floor": 6,
+    "normalizedRoomName": "thomhunter-601",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 609",
+    "building": "Thomas Hunter Hall",
+    "floor": 6,
+    "normalizedRoomName": "thomhunter-609",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "ThomHunter 700",
+    "building": "Thomas Hunter Hall",
+    "floor": 7,
+    "normalizedRoomName": "thomhunter-700",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W113",
+    "building": "West Building",
+    "floor": 1,
+    "normalizedRoomName": "west-bldg-w113",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W117",
+    "building": "West Building",
+    "floor": 1,
+    "normalizedRoomName": "west-bldg-w117",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W204",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w204",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W205",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w205",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W206",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w206",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W207",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w207",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W208",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w208",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W217",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w217",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W224",
+    "building": "West Building",
+    "floor": 2,
+    "normalizedRoomName": "west-bldg-w224",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W309",
+    "building": "West Building",
+    "floor": 3,
+    "normalizedRoomName": "west-bldg-w309",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W404",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w404",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W405",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w405",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W406",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w406",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W407",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w407",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W408",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w408",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W409",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w409",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W410",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w410",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W411",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w411",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W412",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w412",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W413",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w413",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W415",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w415",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W424",
+    "building": "West Building",
+    "floor": 4,
+    "normalizedRoomName": "west-bldg-w424",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W503",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w503",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W504",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w504",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W505",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w505",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W506",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w506",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W507",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w507",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W508",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w508",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W509",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w509",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W509A",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w509a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W509B",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w509b",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W509C",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w509c",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W511",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w511",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W522",
+    "building": "West Building",
+    "floor": 5,
+    "normalizedRoomName": "west-bldg-w522",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W603",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w603",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W604",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w604",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W606",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w606",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W608",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w608",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W609",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w609",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W610",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w610",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W611",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w611",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W615",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w615",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W619",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w619",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W623",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w623",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W704",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w704",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W705",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w705",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W707A",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w707a",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W707B",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w707b",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W707C",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w707c",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W708",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w708",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W709",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w709",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W714",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w714",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W938",
+    "building": "West Building",
+    "floor": 9,
+    "normalizedRoomName": "west-bldg-w938",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W945",
+    "building": "West Building",
+    "floor": 9,
+    "normalizedRoomName": "west-bldg-w945",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1007",
+    "building": "West Building",
+    "floor": 10,
+    "normalizedRoomName": "west-bldg-w1007",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1032",
+    "building": "West Building",
+    "floor": 10,
+    "normalizedRoomName": "west-bldg-w1032",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1111",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1111",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1119",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1119",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1133",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1133",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1134",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1134",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1137",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1137",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1142",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1142",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1143",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1143",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1146",
+    "building": "West Building",
+    "floor": 11,
+    "normalizedRoomName": "west-bldg-w1146",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1222",
+    "building": "West Building",
+    "floor": 12,
+    "normalizedRoomName": "west-bldg-w1222",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1242",
+    "building": "West Building",
+    "floor": 12,
+    "normalizedRoomName": "west-bldg-w1242",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1324",
+    "building": "West Building",
+    "floor": 13,
+    "normalizedRoomName": "west-bldg-w1324",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1337",
+    "building": "West Building",
+    "floor": 13,
+    "normalizedRoomName": "west-bldg-w1337",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1344",
+    "building": "West Building",
+    "floor": 13,
+    "normalizedRoomName": "west-bldg-w1344",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1441",
+    "building": "West Building",
+    "floor": 14,
+    "normalizedRoomName": "west-bldg-w1441",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1537",
+    "building": "West Building",
+    "floor": 15,
+    "normalizedRoomName": "west-bldg-w1537",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1543",
+    "building": "West Building",
+    "floor": 15,
+    "normalizedRoomName": "west-bldg-w1543",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1631",
+    "building": "West Building",
+    "floor": 16,
+    "normalizedRoomName": "west-bldg-w1631",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1639",
+    "building": "West Building",
+    "floor": 16,
+    "normalizedRoomName": "west-bldg-w1639",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1640",
+    "building": "West Building",
+    "floor": 16,
+    "normalizedRoomName": "west-bldg-w1640",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W1731",
+    "building": "West Building",
+    "floor": 17,
+    "normalizedRoomName": "west-bldg-w1731",
+    "sourceTerm": "2026 Fall Term"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "name": "hunter-study-spaces-capstone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data:import": "node scripts/import-existing-scrape.js",
+    "scrape": "node scraper/scrape-cuny.js",
+    "scrape:demo": "node scraper/scrape-cuny.js --record --limit 3",
+    "scrape:record": "node scraper/scrape-cuny.js --record"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "playwright": "^1.60.0"
+  }
+}

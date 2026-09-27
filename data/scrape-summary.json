@@ -1,0 +1,15 @@
+{
+  "totalSubjectsAttempted": 101,
+  "totalSubjectsSuccessful": 101,
+  "totalClassesParsed": 847,
+  "failedSubjects": [],
+  "requestedTerm": "2026 Fall Term",
+  "term": "2026 Fall Term",
+  "scrapedAt": "2026-09-15T04:26:46.287Z",
+  "complete": true,
+  "sourceTotalSections": 915,
+  "totalSectionsParsed": 847,
+  "totalRooms": 214,
+  "importedAt": "2026-09-27T04:21:15.725Z",
+  "importedFrom": "original Hunter Study Spaces project"
+}
