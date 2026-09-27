@@ -1,0 +1,47 @@
+import express from 'express';
+import { MongoClient } from 'mongodb';
+import roomsRouter from './routes/rooms.js';
+import usersRouter from './routes/users.js';
+import authRouter from './routes/auth.js';
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+const MONGODB_URI = process.env.MONGODB_URI;
+
+app.use(express.json());
+
+app.get('/', (req, res) => {
+  res.json({ message: 'Hunter Study Space Finder API is running' });
+});
+
+async function start() {
+  if (!MONGODB_URI) {
+    console.error('MONGODB_URI is not set. Add it to backend/.env');
+    process.exit(1);
+  }
+  if (!process.env.JWT_SECRET) {
+    console.error('JWT_SECRET is not set. Add it to backend/.env');
+    process.exit(1);
+  }
+  // Fail fast instead of waiting the driver's default 30s when the DB is unreachable
+  const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await client.connect();
+  const db = client.db();
+  console.log('Connected to MongoDB');
+
+  // No two users can share an email. Safe to run on every startup.
+  await db.collection('users').createIndex({ email: 1 }, { unique: true });
+
+  app.use('/api/auth', authRouter(db));
+  app.use('/api/rooms', roomsRouter(db));
+  app.use('/api/users', usersRouter(db));
+
+  app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Failed to start:', err.message);
+  process.exit(1);
+});
