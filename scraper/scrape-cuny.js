@@ -235,15 +235,14 @@ async function returnToCriteria(page, subjectSelectName, selectedTerm) {
   }
 }
 
-async function selectHunterCollege(page) {
+export async function selectHunterCollege(page) {
   const checkbox = page
     .locator('input#HTR01, input[name="inst_selection"][value="HTR01"]')
     .first();
   if ((await checkbox.count()) === 0) {
     throw new Error('Hunter College checkbox was not found');
   }
-  await checkbox.scrollIntoViewIfNeeded();
-  if (!(await checkbox.isChecked())) await checkbox.check({ force: true });
+  await checkCheckboxThroughLabel(page, checkbox, 'Hunter College');
 }
 
 async function assertSearchAvailable(page) {
@@ -298,11 +297,38 @@ async function selectInstructionMode(page) {
   if (id) {
     const checkbox = page.locator(`input#${id}`);
     if ((await checkbox.count()) > 0) {
-      if (!(await checkbox.isChecked())) await checkbox.check({ force: true });
+      await checkCheckboxThroughLabel(page, checkbox, 'In Person');
       return;
     }
   }
   await label.click();
+}
+
+async function checkCheckboxThroughLabel(page, checkbox, labelText) {
+  if (await checkbox.isChecked()) return;
+
+  const id = await checkbox.getAttribute('id');
+  const label = id
+    ? page.locator(`label[for="${id}"]`).first()
+    : page.locator(`label:has-text("${labelText}")`).first();
+
+  if ((await label.count()) > 0) {
+    try {
+      await label.scrollIntoViewIfNeeded();
+      await label.click();
+    } catch {
+      // CUNY occasionally positions its styled form controls outside the viewport.
+      // The DOM fallback below still triggers the checkbox's click/change events.
+    }
+  }
+
+  if (!(await checkbox.isChecked())) {
+    await checkbox.evaluate((element) => element.click());
+  }
+
+  if (!(await checkbox.isChecked())) {
+    throw new Error(`${labelText} checkbox could not be selected`);
+  }
 }
 
 async function clickSubmitButton(page, labelPattern) {

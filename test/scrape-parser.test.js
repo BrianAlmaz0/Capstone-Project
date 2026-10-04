@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSchedule } from '../scraper/scrape-cuny.js';
+import { parseSchedule, selectHunterCollege } from '../scraper/scrape-cuny.js';
 
 test('extracts CUNY Class and omits Status', () => {
   const html = `
@@ -29,4 +29,30 @@ test('extracts CUNY Class and omits Status', () => {
   assert.equal(section.classNumber, 'CSCI 12700');
   assert.equal(Object.hasOwn(section, 'status'), false);
   assert.equal(section.room, 'North Bldg 1001');
+});
+
+test('selects Hunter when CUNY positions its checkbox outside the viewport', async () => {
+  let checked = false;
+  const checkbox = {
+    first: () => checkbox,
+    count: async () => 1,
+    getAttribute: async () => 'HTR01',
+    isChecked: async () => checked,
+    evaluate: async (callback) => callback({ click: () => { checked = true; } }),
+  };
+  const label = {
+    first: () => label,
+    count: async () => 1,
+    scrollIntoViewIfNeeded: async () => {
+      throw new Error('Element is outside of the viewport');
+    },
+    click: async () => {},
+  };
+  const page = {
+    locator: (selector) => selector.startsWith('input') ? checkbox : label,
+  };
+
+  await selectHunterCollege(page);
+
+  assert.equal(checked, true);
 });
