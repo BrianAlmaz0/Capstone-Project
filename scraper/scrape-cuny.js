@@ -336,7 +336,7 @@ async function findSelectWithOption(page, pattern) {
   return null;
 }
 
-function parseSchedule(html, subject) {
+export function parseSchedule(html, subject) {
   const $ = cheerio.load(html);
   const sections = [];
 
@@ -351,23 +351,36 @@ function parseSchedule(html, subject) {
         .map((fragment) => cheerio.load(fragment).text().trim())
         .filter(Boolean);
     };
-    const first = (label) => lines(label)[0] || null;
+    const first = (...labels) => {
+      for (const label of labels) {
+        const value = lines(label)[0];
+        if (value) return value;
+      }
+      return null;
+    };
 
     const room = first('Room');
     const daysAndTimes = [...new Set(lines('DaysAndTimes'))];
     const instructionMode = first('Instruction Mode');
+    const classNumber = first('Class', 'Class Nbr', 'Class Number')
+      || element.find('tbody tr').first().find('td').first().text().trim()
+      || null;
 
     if (!isPhysicalHunterRoom(room)) return;
     if (!daysAndTimes.length || daysAndTimes.every((value) => /\bTBA\b/i.test(value))) return;
     if (/^online/i.test(instructionMode || '')) return;
+    if (!classNumber) {
+      throw new Error(
+        `CUNY result for ${subject.label} is missing its Class column; refusing incomplete data`,
+      );
+    }
 
     sections.push({
       subjectCode: subject.value,
       subjectName: subject.label,
-      classNumber: first('Class Nbr'),
+      classNumber: classNumber.replace(/\s+/g, ' ').trim(),
       section: first('Section'),
       courseTopic: first('Course Topic'),
-      status: first('Status'),
       instructionMode,
       instructor: [...new Set(lines('Instructor'))],
       meetingDates: first('Meeting Dates'),
@@ -496,4 +509,6 @@ function requireValue(values, index, option) {
 
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-await scrape();
+if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await scrape();
+}

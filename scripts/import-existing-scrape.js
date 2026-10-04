@@ -36,11 +36,14 @@ const dataDir = path.join(rootDir, 'data');
 mkdirSync(dataDir, { recursive: true });
 const physicalSchedules = schedules
   .filter((schedule) => buildingFor(schedule.room))
-  .map((schedule) => ({
-    ...schedule,
-    instructor: [...new Set(schedule.instructor || [])],
-    daysAndTimes: [...new Set(schedule.daysAndTimes)],
-  }));
+  .map((schedule) => {
+    const { status: _unusedStatus, ...keptSchedule } = schedule;
+    return {
+      ...keptSchedule,
+      instructor: [...new Set(schedule.instructor || [])],
+      daysAndTimes: [...new Set(schedule.daysAndTimes)],
+    };
+  });
 const inventory = buildRoomInventory(physicalSchedules, sourceSummary.term);
 
 writeJson(path.join(dataDir, 'hunter-all-subjects-schedule.json'), physicalSchedules);
