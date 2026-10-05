@@ -1,11 +1,18 @@
 import { Router } from 'express';
+import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import requireAuth from '../middleware/requireAuth.js';
+import { sendVerificationCode } from '../services/email.js';
 import { toObjectId } from '../utils.js';
 
 const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
 const MIN_PASSWORD_LENGTH = 8;
+const ALLOWED_DOMAINS = ['hunter.cuny.edu', 'myhunter.cuny.edu', 'login.cuny.edu'];
+
+const CODE_LIFETIME_MS = 15 * 60 * 1000; // a code works for 15 minutes
+const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
+const RESEND_COOLDOWN_MS = 60 * 1000; // at most one new code per minute
 
 function createToken(user) {
   return jwt.sign({ userId: user._id.toString(), email: user.email }, process.env.JWT_SECRET, {
@@ -18,11 +25,35 @@ function publicUser(user) {
   return { _id: user._id, name: user.name, email: user.email };
 }
 
+function normalizeEmail(email) {
+  return email.trim().toLowerCase();
+}
+
+function isCunyEmail(email) {
+  return ALLOWED_DOMAINS.some((domain) => email.endsWith(`@${domain}`));
+}
+
+// Creates a new 6-digit code. Returns the code (to email) and the fields to save on the user.
+// Only a hash of the code is stored, the same way passwords are.
+async function newVerificationCode() {
+  const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+  const now = Date.now();
+  return {
+    code,
+    fields: {
+      verificationCodeHash: await bcrypt.hash(code, 10),
+      verificationExpiresAt: new Date(now + CODE_LIFETIME_MS),
+      verificationAttempts: 0,
+      lastCodeSentAt: new Date(now),
+    },
+  };
+}
+
 export default function authRouter(db) {
   const router = Router();
   const users = db.collection('users');
 
-  // POST create an account, then log in
+  // POST create an unverified account and email it a verification code
   router.post('/signup', async (req, res) => {
     const { name, email, password } = req.body ?? {};
     if (typeof name !== 'string' || !name || typeof email !== 'string' || !email) {
@@ -33,22 +64,96 @@ export default function authRouter(db) {
         .status(400)
         .json({ error: `password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
+    const normalizedEmail = normalizeEmail(email);
+    if (!isCunyEmail(normalizedEmail)) {
+      return res.status(400).json({ error: `email must end in @${ALLOWED_DOMAINS.join(', @')}` });
+    }
+
+    const { code, fields } = await newVerificationCode();
     const user = {
       name,
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       passwordHash: await bcrypt.hash(password, 10),
+      isVerified: false,
+      ...fields,
       createdAt: new Date(),
     };
     try {
-      const result = await users.insertOne(user);
-      user._id = result.insertedId;
+      await users.insertOne(user);
     } catch (err) {
+      // Also covers unverified accounts: their password is never overwritten by a second signup
       if (err.code === DUPLICATE_KEY) {
-        return res.status(409).json({ error: 'A user with that email already exists' });
+        return res.status(409).json({
+          error: 'A user with that email already exists. If it is not verified yet, use /api/auth/resend-code',
+        });
       }
       throw err;
     }
-    res.status(201).json({ user: publicUser(user), token: createToken(user) });
+
+    await sendVerificationCode(user.email, code);
+    res.status(201).json({ message: 'Account created. Check your email for a verification code.', email: user.email });
+  });
+
+  // POST check a verification code; on success the user is verified and logged in
+  router.post('/verify-email', async (req, res) => {
+    const { email, code } = req.body ?? {};
+    if (typeof email !== 'string' || typeof code !== 'string') {
+      return res.status(400).json({ error: 'email and code are required' });
+    }
+    const user = await users.findOne({ email: normalizeEmail(email) });
+    if (user?.isVerified) {
+      return res.status(400).json({ error: 'This email is already verified. Log in instead.' });
+    }
+    if (!user?.verificationCodeHash || user.verificationExpiresAt < new Date()) {
+      return res.status(400).json({ error: 'Invalid or expired code. Request a new one.' });
+    }
+
+    // Count the attempt before checking the code. The filter makes this safe even if
+    // several guesses arrive at the same time: only MAX_CODE_ATTEMPTS of them get through.
+    const counted = await users.updateOne(
+      { _id: user._id, verificationAttempts: { $lt: MAX_CODE_ATTEMPTS } },
+      { $inc: { verificationAttempts: 1 } },
+    );
+    if (counted.modifiedCount === 0) {
+      return res.status(400).json({ error: 'Too many wrong attempts. Request a new code.' });
+    }
+    if (!(await bcrypt.compare(code, user.verificationCodeHash))) {
+      return res.status(400).json({ error: 'Invalid or expired code. Request a new one.' });
+    }
+
+    await users.updateOne(
+      { _id: user._id },
+      {
+        $set: { isVerified: true },
+        $unset: { verificationCodeHash: '', verificationExpiresAt: '', verificationAttempts: '', lastCodeSentAt: '' },
+      },
+    );
+    res.json({ user: publicUser(user), token: createToken(user) });
+  });
+
+  // POST send a new verification code (replaces the old one)
+  router.post('/resend-code', async (req, res) => {
+    const { email } = req.body ?? {};
+    if (typeof email !== 'string') {
+      return res.status(400).json({ error: 'email is required' });
+    }
+    // Same reply whether or not the account exists, so this can't be used to look up emails
+    const reply = { message: 'If that account is waiting for verification, a new code has been sent.' };
+
+    const user = await users.findOne({ email: normalizeEmail(email) });
+    if (!user || user.isVerified) return res.json(reply);
+
+    const waitMs = (user.lastCodeSentAt?.getTime() ?? 0) + RESEND_COOLDOWN_MS - Date.now();
+    if (waitMs > 0) {
+      return res
+        .status(429)
+        .json({ error: `Wait ${Math.ceil(waitMs / 1000)} seconds before requesting another code.` });
+    }
+
+    const { code, fields } = await newVerificationCode();
+    await users.updateOne({ _id: user._id }, { $set: fields });
+    await sendVerificationCode(user.email, code);
+    res.json(reply);
   });
 
   // POST log in with email + password
@@ -57,10 +162,17 @@ export default function authRouter(db) {
     if (typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'email and password are required' });
     }
-    const user = await users.findOne({ email: email.trim().toLowerCase() });
+    const user = await users.findOne({ email: normalizeEmail(email) });
     // Same error either way, so login can't be used to check which emails have accounts
     if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    if (!user.isVerified) {
+      return res.status(403).json({
+        error: 'Email not verified. Enter your code, or use /api/auth/resend-code for a new one.',
+        needsVerification: true,
+        email: user.email,
+      });
     }
     res.json({ user: publicUser(user), token: createToken(user) });
   });

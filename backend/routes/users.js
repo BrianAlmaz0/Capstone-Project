@@ -2,7 +2,16 @@ import { Router } from 'express';
 import { toObjectId } from '../utils.js';
 
 const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
-const HIDE_PASSWORD = { projection: { passwordHash: 0 } }; 
+
+const HIDE_SECRETS = {
+  projection: {
+    passwordHash: 0,
+    verificationCodeHash: 0,
+    verificationExpiresAt: 0,
+    verificationAttempts: 0,
+    lastCodeSentAt: 0,
+  },
+};
 
 export default function usersRouter(db) {
   const router = Router();
@@ -10,13 +19,13 @@ export default function usersRouter(db) {
 
   // GET all users
   router.get('/', async (req, res) => {
-    res.json(await users.find({}, HIDE_PASSWORD).toArray());
+    res.json(await users.find({}, HIDE_SECRETS).toArray());
   });
 
   // GET specific user
   router.get('/:id', async (req, res) => {
     const _id = toObjectId(req.params.id);
-    const user = _id && (await users.findOne({ _id }, HIDE_PASSWORD));
+    const user = _id && (await users.findOne({ _id }, HIDE_SECRETS));
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   });
@@ -52,7 +61,7 @@ export default function usersRouter(db) {
     try {
       const user =
         _id &&
-        (await users.findOneAndUpdate({ _id }, { $set: updates }, { returnDocument: 'after', ...HIDE_PASSWORD }));
+        (await users.findOneAndUpdate({ _id }, { $set: updates }, { returnDocument: 'after', ...HIDE_SECRETS }));
       if (!user) return res.status(404).json({ error: 'User not found' });
       res.json(user);
     } catch (err) {
@@ -66,7 +75,7 @@ export default function usersRouter(db) {
   // DELETE a user
   router.delete('/:id', async (req, res) => {
     const _id = toObjectId(req.params.id);
-    const user = _id && (await users.findOneAndDelete({ _id }, HIDE_PASSWORD));
+    const user = _id && (await users.findOneAndDelete({ _id }, HIDE_SECRETS));
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   });
