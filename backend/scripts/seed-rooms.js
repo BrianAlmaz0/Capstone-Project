@@ -86,8 +86,11 @@ function toRoom(record, updatedAt) {
   if (typeof normalizedRoomName !== 'string' || !normalizedRoomName) {
     throw new Error(`Missing normalizedRoomName for ${room}`);
   }
-  if (floor === null || floor === undefined) {
-    throw new Error(`Missing floor for ${room}`);
+
+  const isFloorInteger = Number.isInteger(floor);
+  const isFloorString = typeof floor === 'string' && floor.trim() !== '';
+  if (!isFloorInteger && !isFloorString) {
+    throw new Error(`Bad floor for ${room}: ${JSON.stringify(floor)}`);
   }
   if (typeof sourceTerm !== 'string' || !sourceTerm) {
     throw new Error(`Missing sourceTerm for ${room}`);
@@ -98,7 +101,7 @@ function toRoom(record, updatedAt) {
     room,
     building,
     roomNumber: room.split(/\s+/).at(-1),
-    floor: String(floor).toUpperCase(), // the scraper mixes numbers (5) and strings ('C')
+    floor: String(floor).toUpperCase(), //For C floor.
     sourceTerm,
     updatedAt,
   };
@@ -125,7 +128,6 @@ async function handleOldFormatRooms(collection) {
 }
 
 //write the rooms
-
 
 async function saveRooms(collection, rooms) {
   
