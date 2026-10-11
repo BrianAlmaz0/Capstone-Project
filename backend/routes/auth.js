@@ -55,7 +55,9 @@ export default function authRouter(db) {
 
   // POST create an unverified account and email it a verification code
   router.post('/signup', async (req, res) => {
+
     const { name, email, password } = req.body ?? {};
+    
     if (typeof name !== 'string' || !name || typeof email !== 'string' || !email) {
       return res.status(400).json({ error: 'name and email are required' });
     }
