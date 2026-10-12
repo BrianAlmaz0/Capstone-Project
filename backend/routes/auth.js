@@ -10,7 +10,7 @@ const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violat
 const MIN_PASSWORD_LENGTH = 8;
 const ALLOWED_DOMAINS = ['hunter.cuny.edu', 'myhunter.cuny.edu', 'login.cuny.edu'];
 
-const CODE_LIFETIME_MS = 15 * 60 * 1000; // a code works for 15 minutes
+const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
 const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
 const RESEND_COOLDOWN_MS = 60 * 1000; // at most one new code per minute
 

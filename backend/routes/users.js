@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import bcrypt from 'bcryptjs';
 import { toObjectId } from '../utils.js';
 
-const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
+const MAX_NAME_LENGTH = 100;
 
 const HIDE_SECRETS = {
   projection: {
@@ -13,71 +14,49 @@ const HIDE_SECRETS = {
   },
 };
 
+// Every route here runs behind requireAuth (see server.js), so req.user is always set.
+// Routes only ever act on the caller's own account: the id comes from the token, never the URL.
+// Accounts are created through /api/auth/signup, and email can't be changed.
 export default function usersRouter(db) {
   const router = Router();
   const users = db.collection('users');
 
-  // GET all users
-  router.get('/', async (req, res) => {
-    res.json(await users.find({}, HIDE_SECRETS).toArray());
-  });
-
-  // GET specific user
-  router.get('/:id', async (req, res) => {
-    const _id = toObjectId(req.params.id);
-    const user = _id && (await users.findOne({ _id }, HIDE_SECRETS));
+  // GET the logged-in user's profile
+  router.get('/me', async (req, res) => {
+    const user = await users.findOne({ _id: toObjectId(req.user.userId) }, HIDE_SECRETS);
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   });
 
-  // POST create a user
-  router.post('/', async (req, res) => {
-    const { name, email } = req.body ?? {};
-    if (typeof name !== 'string' || !name || typeof email !== 'string' || !email) {
-      return res.status(400).json({ error: 'name and email are required' });
+  // PATCH change the logged-in user's name
+  router.patch('/me', async (req, res) => {
+    const { name } = req.body ?? {};
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_NAME_LENGTH) {
+      return res.status(400).json({ error: `name must be 1-${MAX_NAME_LENGTH} characters` });
     }
-    const user = { name, email: email.trim().toLowerCase(), createdAt: new Date() };
-    try {
-      const result = await users.insertOne(user);
-      res.status(201).json({ _id: result.insertedId, ...user });
-    } catch (err) {
-      if (err.code === DUPLICATE_KEY) {
-        return res.status(409).json({ error: 'A user with that email already exists' });
-      }
-      throw err;
-    }
-  });
-
-  // PUT update a user
-  router.put('/:id', async (req, res) => {
-    const _id = toObjectId(req.params.id);
-    const { name, email } = req.body ?? {};
-    const updates = {};
-    if (name !== undefined) updates.name = name;
-    if (email !== undefined) {
-      if (typeof email !== 'string') return res.status(400).json({ error: 'email must be a string' });
-      updates.email = email.trim().toLowerCase();
-    }
-    try {
-      const user =
-        _id &&
-        (await users.findOneAndUpdate({ _id }, { $set: updates }, { returnDocument: 'after', ...HIDE_SECRETS }));
-      if (!user) return res.status(404).json({ error: 'User not found' });
-      res.json(user);
-    } catch (err) {
-      if (err.code === DUPLICATE_KEY) {
-        return res.status(409).json({ error: 'A user with that email already exists' });
-      }
-      throw err;
-    }
-  });
-
-  // DELETE a user
-  router.delete('/:id', async (req, res) => {
-    const _id = toObjectId(req.params.id);
-    const user = _id && (await users.findOneAndDelete({ _id }, HIDE_SECRETS));
+    const user = await users.findOneAndUpdate(
+      { _id: toObjectId(req.user.userId) },
+      { $set: { name: name.trim() } },
+      { returnDocument: 'after', ...HIDE_SECRETS },
+    );
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
+  });
+
+  // DELETE the logged-in user's account. Needs the password again, so a stolen token alone can't do it.
+  router.delete('/me', async (req, res) => {
+    const { password } = req.body ?? {};
+    if (typeof password !== 'string') {
+      return res.status(400).json({ error: 'password is required' });
+    }
+    const _id = toObjectId(req.user.userId);
+    const user = await users.findOne({ _id });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!(await bcrypt.compare(password, user.passwordHash))) {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+    await users.deleteOne({ _id });
+    res.status(204).end();
   });
 
   return router;
