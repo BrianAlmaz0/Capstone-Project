@@ -1,15 +1,16 @@
 {
-  "totalSubjectsAttempted": 101,
-  "totalSubjectsSuccessful": 101,
-  "totalClassesParsed": 847,
-  "failedSubjects": [],
+  "institution": "Hunter College",
+  "institutionCode": "HTR01",
   "requestedTerm": "2026 Fall Term",
   "term": "2026 Fall Term",
-  "scrapedAt": "2026-09-15T04:26:46.287Z",
+  "scrapedAt": "2026-10-04T06:35:24.504Z",
+  "availableSubjects": 101,
+  "subjectLimit": null,
+  "totalSubjectsAttempted": 101,
+  "totalSubjectsSuccessful": 101,
+  "totalSectionsParsed": 846,
+  "totalRooms": 218,
+  "failedSubjects": [],
   "complete": true,
-  "sourceTotalSections": 915,
-  "totalSectionsParsed": 847,
-  "totalRooms": 214,
-  "importedAt": "2026-10-04T06:18:04.065Z",
-  "importedFrom": "original Hunter Study Spaces project"
+  "fatalError": null
 }

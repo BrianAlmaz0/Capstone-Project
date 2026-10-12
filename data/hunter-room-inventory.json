@@ -623,6 +623,13 @@
     "sourceTerm": "2026 Fall Term"
   },
   {
+    "room": "North Bldg 11072",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11072",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
     "room": "North Bldg 11083",
     "building": "North Building",
     "floor": 11,
@@ -648,6 +655,13 @@
     "building": "North Building",
     "floor": "C",
     "normalizedRoomName": "north-bldg-c004",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "North Bldg C100",
+    "building": "North Building",
+    "floor": "C",
+    "normalizedRoomName": "north-bldg-c100",
     "sourceTerm": "2026 Fall Term"
   },
   {
@@ -1218,6 +1232,13 @@
     "sourceTerm": "2026 Fall Term"
   },
   {
+    "room": "West Bldg W605",
+    "building": "West Building",
+    "floor": 6,
+    "normalizedRoomName": "west-bldg-w605",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
     "room": "West Bldg W606",
     "building": "West Building",
     "floor": 6,
@@ -1285,6 +1306,13 @@
     "building": "West Building",
     "floor": 7,
     "normalizedRoomName": "west-bldg-w705",
+    "sourceTerm": "2026 Fall Term"
+  },
+  {
+    "room": "West Bldg W706",
+    "building": "West Building",
+    "floor": 7,
+    "normalizedRoomName": "west-bldg-w706",
     "sourceTerm": "2026 Fall Term"
   },
   {

@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./lib/availability-engine.js",
+    "./schedule-model": "./lib/schedule-model.js"
+  },
   "scripts": {
     "data:import": "node scripts/import-existing-scrape.js",
     "scrape": "node scraper/scrape-cuny.js",

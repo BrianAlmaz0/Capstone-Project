@@ -85,3 +85,24 @@ npm run data:import -- "/path/to/original/backend/data"
 
 The import refuses incomplete source data and rebuilds the room inventory from
 the imported schedule. Run a fresh full scrape when CUNY Global Search returns.
+
+## Availability engine
+
+The scraper data can be queried through a framework-independent availability
+engine. It treats the dataset as a typical week during the Fall 2026 term.
+
+```js
+import { createAvailabilityEngine } from 'hunter-study-spaces-capstone';
+
+const engine = createAvailabilityEngine({ sections, rooms, summary });
+const available = engine.findAvailableRooms({
+  day: 'Tuesday',
+  time: '14:30',
+  building: 'West Building',
+  floor: '4',
+});
+```
+
+The engine also exposes `getRoomSchedule()`, `getFilterOptions()`, and
+`getMetadata()`. See [the backend handoff guide](docs/availability-engine.md)
+for the complete interface, validation errors, and Express integration example.
