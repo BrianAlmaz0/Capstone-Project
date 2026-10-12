@@ -4,6 +4,7 @@ import roomsRouter from './routes/rooms.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import requireAuth from './middleware/requireAuth.js';
+import { checkEmailConfig } from './services/email.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -24,6 +25,7 @@ async function start() {
     console.error('JWT_SECRET is not set.');
     process.exit(1);
   }
+  checkEmailConfig();
   // Fail fast instead of waiting the driver's default 30s when the DB is unreachable
   const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await client.connect();

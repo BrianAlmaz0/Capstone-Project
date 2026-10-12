@@ -119,7 +119,9 @@ class Server:
         self._process = subprocess.Popen(
             ["node", "--env-file-if-exists=.env", "server.js"],
             cwd=BACKEND,
-            env={**os.environ, "PORT": str(self.port)},
+            # Console email: test accounts are fake addresses, so real emails would only bounce.
+            # These override .env, because Node never replaces variables that are already set.
+            env={**os.environ, "PORT": str(self.port), "EMAIL_PROVIDER": "console"},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -244,6 +246,7 @@ def _(ctx):
     body = {"name": "Test User", "email": ctx.email, "password": TEST_PASSWORD}
     reply = expect_status(http(ctx, "POST", "/api/auth/signup", body), 201, "signup")
     check(reply.get("email") == ctx.email, f"signup returned email {reply.get('email')!r}")
+    check(reply.get("emailSent") is True, "signup says the verification email wasn't sent")
     return ctx.email
 
 

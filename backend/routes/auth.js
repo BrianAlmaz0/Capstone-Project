@@ -92,8 +92,12 @@ export default function authRouter(db) {
       throw err;
     }
 
-    await sendVerificationCode(user.email, code);
-    res.status(201).json({ message: 'Account created. Check your email for a verification code.', email: user.email });
+    // The account is kept even if the email fails: the user can get a new code with /api/auth/resend-code
+    const emailSent = await sendVerificationCode(user.email, code, CODE_LIFETIME_MS / 60_000);
+    const message = emailSent
+      ? 'Account created. Check your email for a verification code.'
+      : "Account created, but the verification email couldn't be sent. Use /api/auth/resend-code to try again.";
+    res.status(201).json({ message, email: user.email, emailSent });
   });
 
   // POST check a verification code; on success the user is verified and logged in
@@ -154,7 +158,8 @@ export default function authRouter(db) {
 
     const { code, fields } = await newVerificationCode();
     await users.updateOne({ _id: user._id }, { $set: fields });
-    await sendVerificationCode(user.email, code);
+    // A failed send is only logged, so the reply stays the same and can't reveal which emails have accounts
+    await sendVerificationCode(user.email, code, CODE_LIFETIME_MS / 60_000);
     res.json(reply);
   });
 
