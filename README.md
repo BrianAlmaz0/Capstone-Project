@@ -80,7 +80,7 @@ Capstone-Project/
 
 | You need | For | Notes |
 |---|---|---|
-| **Node.js 22.13+, 24 or 26** | Everything | The frontend's test tools don't support the odd-numbered versions 23 and 25. The project is developed on Node 26 |
+| **Node.js 22.13 or newer** (but not 23 or 25) | Everything | The frontend's test tools only support 22.13+, 24, and 26 and newer. The project is developed on Node 26 |
 | **Python 3** | Backend tests | Standard library only, so there's nothing to install |
 | **A MongoDB Atlas connection string** | Backend | Ask the team for it |
 | **Chromium for Playwright** | Scraping | `npx playwright install chromium`. Only needed to run a scrape, not for the scraper's tests |
@@ -117,7 +117,7 @@ You don't need to run the scraper to get started. The current data is already in
 
 `web-scraper/` collects Hunter College's public course schedule from CUNY Global Search, keeping only sections that meet in a physical Hunter room. It also contains the availability engine, which works out which rooms are free at a given time from the scraped data.
 
-Run all the commands below inside `web-scraper/`.
+Run the commands below inside `web-scraper/`, unless a step says otherwise.
 
 ### Installing
 
@@ -231,7 +231,7 @@ Routes that need a login expect the header `Authorization: Bearer <token>`.
    JWT_SECRET=<any long random string>
    ```
 
-   The database name has to be in the URI, after the last `/`. If the password contains `@`, write it as `%40`. The server refuses to start if either setting is missing.
+   The database name has to be in the URI, in the path right after the host (the `<database-name>` part). If the password contains `@`, write it as `%40`. The server refuses to start if either setting is missing.
 
 2. **Email (optional).** With only the two settings above, verification codes are printed in the server terminal instead of emailed. That's all you need for local work and for the tests. To send real emails through Gmail, add:
 
@@ -266,7 +266,7 @@ Routes that need a login expect the header `Authorization: Bearer <token>`.
 
 ### Trying it by hand
 
-The verification code is always printed in the terminal where the server is running (unless `NODE_ENV=production`), so you can test without a real inbox.
+The verification code is printed in the terminal where the server is running, so you can test without a real inbox. (With `EMAIL_PROVIDER=gmail` it's printed too, except when `NODE_ENV=production`.)
 
 ```
 # Sign up, then copy the code from the server terminal
