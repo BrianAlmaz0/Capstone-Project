@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import FavoritesPage from './pages/FavoritesPage'
 import LoginPage from './pages/LoginPage'
+import RoomDetailsPage from './pages/RoomDetailsPage'
 import SignUpPage from './pages/SignUpPage'
 import SpacesPage from './pages/SpacesPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
@@ -12,6 +14,8 @@ function App() {
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/spaces" element={<SpacesPage />} />
+      <Route path="/spaces/rooms/:roomId" element={<RoomDetailsPage />} />
+      <Route path="/favorites" element={<FavoritesPage />} />
     </Routes>
   )
 }

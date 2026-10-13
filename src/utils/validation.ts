@@ -16,6 +16,11 @@ export type SignUpErrors = {
   confirmPassword?: string
 }
 
+export type LoginErrors = {
+  email?: string
+  password?: string
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function normalizeEmail(email: string): string {
@@ -32,7 +37,7 @@ export function normalizeEmail(email: string): string {
   return `${localPart}@${domain}`
 }
 
-function validateSignUpEmail(email: string): string | undefined {
+function validateEmailFormat(email: string): string | undefined {
   const normalizedEmail = normalizeEmail(email)
 
   if (!normalizedEmail) {
@@ -43,6 +48,32 @@ function validateSignUpEmail(email: string): string | undefined {
     return 'Enter an email address in a valid format.'
   }
 
+  return undefined
+}
+
+export function validateLogin(email: string, password: string): LoginErrors {
+  const errors: LoginErrors = {}
+  const emailError = validateEmailFormat(email)
+
+  if (emailError) {
+    errors.email = emailError
+  }
+
+  if (!password.trim()) {
+    errors.password = 'Enter your password.'
+  }
+
+  return errors
+}
+
+function validateSignUpEmail(email: string): string | undefined {
+  const formatError = validateEmailFormat(email)
+
+  if (formatError) {
+    return formatError
+  }
+
+  const normalizedEmail = normalizeEmail(email)
   const emailDomain = normalizedEmail.slice(normalizedEmail.lastIndexOf('@') + 1)
 
   if (!ALLOWED_SIGN_UP_EMAIL_DOMAINS.includes(emailDomain)) {

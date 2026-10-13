@@ -1,5 +1,8 @@
 export type RoomResult = {
+  id: string
   roomName: string
   building: string
-  availability: 'Available'
+  floor: number | null
+  capacity?: number
+  features?: readonly string[]
 }

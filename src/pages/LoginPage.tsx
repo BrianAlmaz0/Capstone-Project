@@ -1,28 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
-
-type LoginErrors = {
-  email?: string
-  password?: string
-}
-
-function validateLogin(email: string, password: string): LoginErrors {
-  const errors: LoginErrors = {}
-  const normalizedEmail = email.trim()
-
-  if (!normalizedEmail) {
-    errors.email = 'Enter your email address.'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-    errors.email = 'Enter an email address in a valid format.'
-  }
-
-  if (!password) {
-    errors.password = 'Enter your password.'
-  }
-
-  return errors
-}
+import { validateLogin, type LoginErrors } from '../utils/validation'
 
 function LoginPage() {
   const [email, setEmail] = useState('')
@@ -128,6 +107,12 @@ function LoginPage() {
           Don&apos;t have an account?
           <Link className="auth-form__link" to="/signup">
             Sign up
+          </Link>
+        </p>
+        <p className="auth-form__account-navigation">
+          Looking for a study space?
+          <Link className="auth-form__link" to="/spaces">
+            Browse spaces
           </Link>
         </p>
       </div>

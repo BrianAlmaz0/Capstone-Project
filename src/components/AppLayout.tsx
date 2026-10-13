@@ -26,6 +26,22 @@ function AppLayout({ children }: AppLayoutProps) {
             >
               Find a Space
             </NavLink>
+            <NavLink
+              className={({ isActive }) =>
+                `app-navigation__link${isActive ? ' is-active' : ''}`
+              }
+              to="/favorites"
+            >
+              Saved spaces
+            </NavLink>
+            <NavLink
+              className={({ isActive }) =>
+                `app-navigation__link${isActive ? ' is-active' : ''}`
+              }
+              to="/login"
+            >
+              Log in
+            </NavLink>
           </nav>
         </div>
       </header>
