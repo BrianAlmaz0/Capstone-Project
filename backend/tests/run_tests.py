@@ -16,7 +16,7 @@ Python standard library is used, so there is nothing to install.
 
 It runs against the real database: it creates one test account
 (hssf-test-<random>@myhunter.cuny.edu) and deletes it at the end, and it
-reloads rooms and sections from test_data/, the same as running the seeds by hand.
+reloads rooms and sections from web-scraper/data/, the same as running the seeds by hand.
 """
 
 import argparse
@@ -36,11 +36,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 BACKEND = Path(__file__).resolve().parent.parent
-TEST_DATA = BACKEND.parent / "test_data"
+DATA_DIR = BACKEND.parent / "web-scraper" / "data"  # the scraper's output, which the seed scripts load
 
 # Must match TEST_EMAIL_RE in db_inspect.mjs, which deletes these accounts afterwards
 TEST_EMAIL_PREFIX = "hssf-test-"
-TEST_PASSWORD = "test-password-1234"
+TEST_PASSWORD = "Test-password-1234"
 
 SERVER_START_TIMEOUT = 20  # seconds
 CODE_TIMEOUT = 5  # seconds to wait for the verification code to be printed
@@ -241,9 +241,23 @@ def _(ctx):
     expect_status(http(ctx, "POST", "/api/auth/signup", body), 400, "signup with a 5-character password")
 
 
+@auth("signup refuses a password missing an uppercase letter, a lowercase letter or a number")
+def _(ctx):
+    for password in ("lowercase-only-123", "UPPERCASE-ONLY-123", "No-numbers-here"):
+        body = {"name": "Test", "email": ctx.email, "password": password}
+        expect_status(http(ctx, "POST", "/api/auth/signup", body), 400, f"signup with password {password!r}")
+
+
+@auth("signup refuses a blank name or one over 100 characters")
+def _(ctx):
+    for name in ("   ", "x" * 101):
+        body = {"name": name, "email": ctx.email, "password": TEST_PASSWORD}
+        expect_status(http(ctx, "POST", "/api/auth/signup", body), 400, f"signup with a {len(name)}-character name")
+
+
 @auth("signup creates an unverified account")
 def _(ctx):
-    body = {"name": "Test User", "email": ctx.email, "password": TEST_PASSWORD}
+    body = {"name": "  Test User  ", "email": ctx.email, "password": TEST_PASSWORD}
     reply = expect_status(http(ctx, "POST", "/api/auth/signup", body), 201, "signup")
     check(reply.get("email") == ctx.email, f"signup returned email {reply.get('email')!r}")
     check(reply.get("emailSent") is True, "signup says the verification email wasn't sent")
@@ -252,7 +266,7 @@ def _(ctx):
 
 @auth("signing up again with the same email is refused")
 def _(ctx):
-    body = {"name": "Someone Else", "email": ctx.email, "password": "another-password"}
+    body = {"name": "Someone Else", "email": ctx.email, "password": "Another-password-1"}
     expect_status(http(ctx, "POST", "/api/auth/signup", body), 409, "second signup")
 
 
@@ -317,6 +331,12 @@ def _(ctx):
 def _(ctx):
     expect_status(http(ctx, "GET", "/api/users/me"), 401, "GET /api/users/me with no token")
     expect_status(http(ctx, "GET", "/api/users/me", token="not-a-real-token"), 401, "GET /api/users/me with a bad token")
+
+
+@auth("the signup name was saved without extra spaces")
+def _(ctx):
+    reply = expect_status(http(ctx, "GET", "/api/users/me", token=ctx.token), 200, "GET /api/users/me")
+    check(reply.get("name") == "Test User", f"name is {reply.get('name')!r}")
 
 
 @auth("a user can rename themselves")
@@ -416,10 +436,10 @@ def _(ctx):
 # Runner ----------------------------------------------------------------------
 
 
-def load_test_data(ctx):
-    ctx.room_records = json.loads((TEST_DATA / "hunter-room-inventory.json").read_text())
-    ctx.section_records = json.loads((TEST_DATA / "hunter-all-subjects-schedule.json").read_text())
-    ctx.term = json.loads((TEST_DATA / "scrape-summary.json").read_text())["term"]
+def load_scraper_data(ctx):
+    ctx.room_records = json.loads((DATA_DIR / "hunter-room-inventory.json").read_text())
+    ctx.section_records = json.loads((DATA_DIR / "hunter-all-subjects-schedule.json").read_text())
+    ctx.term = json.loads((DATA_DIR / "scrape-summary.json").read_text())["term"]
     repeats = Counter(json.dumps(record, sort_keys=True) for record in ctx.section_records)
     ctx.file_duplicate_groups = sum(1 for n in repeats.values() if n > 1)
 
@@ -494,7 +514,7 @@ def main():
         verbose=args.verbose,
         command_logs=[],
     )
-    load_test_data(ctx)
+    load_scraper_data(ctx)
 
     print(Style.bold("Hunter Study Space Finder · backend tests"))
     started = time.monotonic()

@@ -1,0 +1,100 @@
+import type { RoomResult } from '../types/room'
+
+export type SearchFieldErrors = {
+  building?: string
+  day?: string
+  time?: string
+  floor?: string
+}
+
+export type SearchInput = {
+  building: string
+  day: string
+  time: string
+  floor: string
+}
+
+export type RoomQueryStatus = 'ready' | 'no-match' | 'source-empty' | 'failed'
+
+const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+export function normalizeSearchTime(time: string): string {
+  const match = /^(\d{2}:\d{2})/.exec(time.trim())
+  return match?.[1] ?? time.trim()
+}
+
+export function listedFloors(
+  rooms: readonly RoomResult[],
+  building: string,
+): string[] {
+  const floors = new Set<string>()
+
+  for (const room of rooms) {
+    if (room.building === building && room.floor !== null) {
+      floors.add(String(room.floor))
+    }
+  }
+
+  return [...floors].sort((left, right) => Number(left) - Number(right))
+}
+
+export function validateSearch(
+  input: SearchInput,
+  allowed: {
+    buildings: readonly string[]
+    days: readonly string[]
+    floors: readonly string[]
+  },
+): SearchFieldErrors {
+  const errors: SearchFieldErrors = {}
+  const time = normalizeSearchTime(input.time)
+
+  if (!input.building) {
+    errors.building = 'Please select a building.'
+  } else if (!allowed.buildings.includes(input.building)) {
+    errors.building = 'Select a building from the list.'
+  }
+
+  if (!input.day) {
+    errors.day = 'Please select a day.'
+  } else if (!allowed.days.includes(input.day)) {
+    errors.day = 'Select a day from the list.'
+  }
+
+  if (!time) {
+    errors.time = 'Please choose a time.'
+  } else if (!TIME_PATTERN.test(time)) {
+    errors.time = 'Enter a valid time.'
+  }
+
+  if (input.floor && !allowed.floors.includes(input.floor)) {
+    errors.floor = 'Select a floor listed for this building.'
+  }
+
+  return errors
+}
+
+export function classifyRoomQuery(
+  rooms: readonly RoomResult[],
+  criteria: { building: string; floor: string },
+): { status: Exclude<RoomQueryStatus, 'failed'>; rooms: RoomResult[] } {
+  const roomsInBuilding = rooms.filter((room) => room.building === criteria.building)
+
+  if (roomsInBuilding.length === 0) {
+    return { status: 'source-empty', rooms: [] }
+  }
+
+  if (!criteria.floor) {
+    return { status: 'ready', rooms: roomsInBuilding }
+  }
+
+  const roomsOnFloor = roomsInBuilding.filter(
+    (room) => room.floor !== null && String(room.floor) === criteria.floor,
+  )
+
+  if (roomsOnFloor.length === 0) {
+    return { status: 'no-match', rooms: [] }
+  }
+
+  return { status: 'ready', rooms: roomsOnFloor }
+}

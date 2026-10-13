@@ -2,7 +2,7 @@
   Usage: npm run seed:sections   (run npm run seed:rooms first)
 
   What it does:
-   1. Reads test_data/hunter-all-subjects-schedule.json and the term from scrape-summary.json,
+   1. Reads web-scraper/data/hunter-all-subjects-schedule.json and the term from scrape-summary.json,
       and converts each record to a section document with its dates and times parsed.
    2. Looks up each section's room in the `rooms` collection and stops if any room is missing.
    3. Replaces all of that term's sections in one transaction, so readers never see it half done.
@@ -14,8 +14,9 @@ import { MongoClient } from 'mongodb';
 
 // Settings
 
-const SCHEDULE_FILE = new URL('../../test_data/hunter-all-subjects-schedule.json', import.meta.url);
-const SUMMARY_FILE = new URL('../../test_data/scrape-summary.json', import.meta.url);
+// The scraper's output, committed in web-scraper/data/
+const SCHEDULE_FILE = new URL('../../web-scraper/data/hunter-all-subjects-schedule.json', import.meta.url);
+const SUMMARY_FILE = new URL('../../web-scraper/data/scrape-summary.json', import.meta.url);
 
 // The only instruction modes a section is allowed to have (online sections are filtered out by the scraper)
 const INSTRUCTION_MODES = new Set(['In Person', 'Hybrid Synchronous', 'Hybrid Asynchronous', 'HyFlex']);

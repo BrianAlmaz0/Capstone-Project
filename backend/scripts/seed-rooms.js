@@ -2,7 +2,7 @@
   Usage: npm run seed:rooms
 
   What it does:
-   1. Reads test_data/hunter-room-inventory.json and converts each record to a room document.
+   1. Reads web-scraper/data/hunter-room-inventory.json and converts each record to a room document.
    2. Stops if the database still has rooms in the old {name, building, floor} format.
    3. Adds or updates every room from the file, and removes rooms that are no longer in it.
    4. Creates the indexes on the `rooms` collection.
@@ -13,7 +13,8 @@ import { MongoClient } from 'mongodb';
 
 // Settings
 
-const INVENTORY_FILE = new URL('../../test_data/hunter-room-inventory.json', import.meta.url);
+// The scraper's output, committed in web-scraper/data/
+const INVENTORY_FILE = new URL('../../web-scraper/data/hunter-room-inventory.json', import.meta.url);
 
 // The only building names a room is allowed to have
 const BUILDINGS = new Set([

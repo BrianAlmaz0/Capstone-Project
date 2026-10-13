@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+
+# Temporary file written while a scrape is still running.
+data/*.partial.json
+data/scrape-last-run.json
+
+# Presentation recordings are generated locally and can be large.
+recordings/*.webm
+recordings/*.mp4

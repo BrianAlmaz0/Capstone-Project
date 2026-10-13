@@ -1,0 +1,16 @@
+{
+  "institution": "Hunter College",
+  "institutionCode": "HTR01",
+  "requestedTerm": "2026 Fall Term",
+  "term": "2026 Fall Term",
+  "scrapedAt": "2026-10-04T06:35:24.504Z",
+  "availableSubjects": 101,
+  "subjectLimit": null,
+  "totalSubjectsAttempted": 101,
+  "totalSubjectsSuccessful": 101,
+  "totalSectionsParsed": 846,
+  "totalRooms": 218,
+  "failedSubjects": [],
+  "complete": true,
+  "fatalError": null
+}

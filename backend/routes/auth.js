@@ -8,6 +8,7 @@ import { toObjectId } from '../utils.js';
 
 const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_NAME_LENGTH = 100;
 const ALLOWED_DOMAINS = ['hunter.cuny.edu', 'myhunter.cuny.edu', 'login.cuny.edu'];
 
 const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
@@ -33,6 +34,16 @@ function isCunyEmail(email) {
   return ALLOWED_DOMAINS.some((domain) => email.endsWith(`@${domain}`));
 }
 
+// The same rule the frontend's sign-up form shows (frontend/src/utils/validation.ts)
+function isStrongPassword(password) {
+  return (
+    password.length >= MIN_PASSWORD_LENGTH &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /\d/.test(password)
+  );
+}
+
 // Creates a new 6-digit code. Returns the code (to email) and the fields to save on the user.
 // Only a hash of the code is stored, the same way passwords are.
 async function newVerificationCode() {
@@ -56,15 +67,19 @@ export default function authRouter(db) {
   // POST create an unverified account and email it a verification code
   router.post('/signup', async (req, res) => {
 
-    const { name, email, password } = req.body ?? {};
-    
-    if (typeof name !== 'string' || !name || typeof email !== 'string' || !email) {
+    const { name: rawName, email, password } = req.body ?? {};
+
+    if (typeof rawName !== 'string' || !rawName.trim() || typeof email !== 'string' || !email) {
       return res.status(400).json({ error: 'name and email are required' });
     }
-    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-      return res
-        .status(400)
-        .json({ error: `password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+    const name = rawName.trim();
+    if (name.length > MAX_NAME_LENGTH) {
+      return res.status(400).json({ error: `name must be ${MAX_NAME_LENGTH} characters or fewer` });
+    }
+    if (typeof password !== 'string' || !isStrongPassword(password)) {
+      return res.status(400).json({
+        error: `password must be at least ${MIN_PASSWORD_LENGTH} characters and include an uppercase letter, a lowercase letter and a number`,
+      });
     }
     const normalizedEmail = normalizeEmail(email);
     if (!isCunyEmail(normalizedEmail)) {
