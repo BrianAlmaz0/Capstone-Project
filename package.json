@@ -12,10 +12,14 @@
     "scrape": "node scraper/scrape-cuny.js",
     "scrape:demo": "node scraper/scrape-cuny.js --record --limit 3",
     "scrape:record": "node scraper/scrape-cuny.js --record",
+    "slides:build": "node scripts/build-availability-slides.js",
     "test": "node --test"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
     "playwright": "^1.60.0"
+  },
+  "devDependencies": {
+    "pptxgenjs": "^4.0.0"
   }
 }
