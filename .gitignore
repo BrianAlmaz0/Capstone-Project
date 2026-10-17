@@ -1,0 +1,16 @@
+node_modules/
+dist/
+docs/
+.env
+users.db
+/*.md
+test_data/
+.DS_Store
+
+# Temporary file written while a scrape is still running.
+data/*.partial.json
+data/scrape-last-run.json
+
+# Presentation recordings are generated locally and can be large.
+recordings/*.webm
+recordings/*.mp4

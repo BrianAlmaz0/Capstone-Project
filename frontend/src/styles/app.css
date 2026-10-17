@@ -1,0 +1,712 @@
+.app-shell {
+  min-height: 100vh;
+  min-height: 100svh;
+  color: var(--color-text);
+  background: var(--color-page);
+}
+
+.app-header {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.app-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: min(78rem, calc(100% - 3rem));
+  min-height: 4.75rem;
+  margin-inline: auto;
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-brand__mark {
+  display: grid;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.3rem;
+  color: var(--color-surface);
+  background: var(--color-brand);
+  font-size: 1.2rem;
+  place-items: center;
+}
+
+.app-brand__name {
+  overflow-wrap: anywhere;
+}
+
+.app-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.app-navigation__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.app-navigation__link.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.app-navigation__user {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--color-text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.app-navigation__button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.app-navigation__button:hover {
+  color: var(--color-accent);
+}
+
+.app-brand:focus-visible,
+.app-navigation__button:focus-visible,
+.app-navigation__link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.app-main {
+  width: min(70rem, calc(100% - 3rem));
+  margin-inline: auto;
+  padding-block: 4rem 5rem;
+}
+
+.spaces-intro {
+  max-width: 44rem;
+}
+
+.spaces-intro__eyebrow {
+  margin: 0 0 0.6rem;
+  color: var(--color-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.spaces-intro h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 2.5rem;
+  line-height: 1.15;
+}
+
+.spaces-intro__description {
+  max-width: 42rem;
+  margin: 1rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.spaces-search {
+  margin-top: 3rem;
+  padding: 2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  background: var(--color-surface);
+}
+
+.spaces-search h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.spaces-search__description {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.spaces-search__hint {
+  max-width: 46rem;
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.spaces-search__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+}
+
+.spaces-search__field label {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.spaces-search__field select,
+.spaces-search__field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.spaces-search__field select[aria-invalid='true'],
+.spaces-search__field input[aria-invalid='true'] {
+  border-color: #a52c32;
+}
+
+.spaces-search__field select:focus-visible,
+.spaces-search__field input:focus-visible,
+.spaces-search__submit:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.spaces-search__error {
+  margin: 0.45rem 0 0;
+  color: #92272c;
+  font-size: 0.9rem;
+}
+
+.spaces-search__actions {
+  grid-column: 1 / -1;
+}
+
+.spaces-search__submit {
+  min-height: 3.25rem;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.35rem;
+  color: var(--color-surface);
+  background: var(--color-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.spaces-search__submit:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+}
+
+.room-results {
+  margin-top: 2.75rem;
+}
+
+.room-results__header h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.room-results__header > p {
+  margin: 0.55rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.room-results__development-note {
+  max-width: 58rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.room-results__list {
+  column-width: 20rem;
+  column-gap: 1.25rem;
+}
+
+.room-card {
+  width: 100%;
+  max-width: 36rem;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.8rem;
+  background: var(--color-surface);
+  box-shadow: 0 0.2rem 0.8rem rgb(34 24 54 / 7%);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  display: inline-block;
+  margin: 0 0 1.25rem;
+  break-inside: avoid;
+}
+
+.room-card:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+  box-shadow: 0 0.5rem 1.4rem rgb(34 24 54 / 12%);
+  transform: translateY(-2px);
+}
+
+.room-card__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.room-card__heading h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.room-card__building {
+  margin: 0 0 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.room-card__floor {
+  display: inline-flex;
+  margin: 0.75rem 0 0 !important;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  background: var(--color-page);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.room-card__availability {
+  flex: 0 0 auto;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #c7decc;
+  border-radius: 999px;
+  color: #285a3c;
+  background: #eaf3ec;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.room-card__availability-summary {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  background: var(--color-page);
+}
+
+.room-card__availability-summary.is-available {
+  border-color: #c7decc;
+  background: #f1f8f2;
+}
+
+.room-card__availability-summary.is-unavailable {
+  border-color: #e4c8c4;
+  background: #fdf5f3;
+}
+
+.room-card__availability-summary.is-limited {
+  border-color: #e6cf82;
+  background: #fffaf0;
+}
+
+.room-card__availability-summary.is-critical {
+  border-color: #e4aaa6;
+  background: #fdf1ef;
+}
+
+.room-card__availability-summary p {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.room-card__availability-summary p + p {
+  margin-top: 0.3rem;
+}
+
+.room-card__availability.is-unavailable {
+  border-color: #e4c8c4;
+  color: #7a3330;
+  background: #f8eeec;
+}
+
+.room-card__availability.is-limited {
+  border-color: #e6cf82;
+  color: #6d5310;
+  background: #fff7d9;
+}
+
+.room-card__availability.is-critical {
+  border-color: #e4aaa6;
+  color: #842e2a;
+  background: #fbe8e6;
+}
+
+.room-card__availability.is-unknown {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  background: var(--color-page);
+}
+
+.room-card__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.room-card__link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.room-card__link:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.room-card__schedule {
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.room-card__schedule-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.room-card__schedule-heading span {
+  min-width: 1.6rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  background: var(--color-page);
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.room-card__schedule h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.room-card__schedule ol {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-card__schedule li {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.45rem;
+  background: var(--color-page);
+}
+
+.room-card__schedule li.is-past {
+  opacity: 0.66;
+}
+
+.room-card__schedule li.is-upcoming {
+  border-left: 4px solid var(--color-accent);
+}
+
+.room-card__schedule p {
+  margin: 0.2rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.room-card__schedule-time,
+.room-card__schedule-course {
+  color: var(--color-text) !important;
+  font-weight: 700;
+}
+
+.room-card__schedule-time span {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  color: #7a3330;
+  background: #f8eeec;
+  font-size: 0.75rem;
+}
+
+.room-card__link > p,
+.room-card > p {
+  margin: 0.65rem 0 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.room-card__favorite {
+  margin-top: 1rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.room-card__favorite:hover {
+  border-color: var(--color-accent);
+}
+
+.room-card__favorite[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-surface);
+  background: var(--color-accent);
+}
+
+.room-card__favorite:focus-visible,
+.room-details__back:focus-visible,
+.favorites-page__search-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.room-details__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-bottom: 1.25rem;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.room-details__card {
+  max-width: 40rem;
+  padding: 1.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.8rem;
+  background: var(--color-surface);
+  box-shadow: 0 0.3rem 1rem rgb(34 24 54 / 9%);
+}
+
+.room-details__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.room-details__header h1 {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 2rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.room-details__facts {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.25rem 0 0;
+}
+
+.room-details__facts div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.room-details__facts dt {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.room-details__facts dd {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.room-details__missing {
+  margin: 1rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.availability-summary {
+  margin-top: 0.85rem;
+}
+
+.availability-summary h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.25rem;
+}
+
+.availability-summary__when,
+.availability-summary__detail,
+.availability-summary__missing {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.availability-summary__when,
+.availability-summary__missing {
+  color: var(--color-text-muted);
+}
+
+.availability-summary__detail {
+  color: var(--color-text);
+}
+
+.room-details .availability-summary {
+  margin-top: 0;
+}
+
+.favorites-page__list {
+  margin-top: 2rem;
+}
+
+.favorites-page__search-link {
+  display: inline-flex;
+  margin-top: 1rem;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.room-results__empty {
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  background: var(--color-surface);
+}
+
+.room-results__empty :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.1rem;
+}
+
+.room-results__alert {
+  padding: 1.25rem;
+  border: 1px solid #e4c8c4;
+  border-radius: 0.35rem;
+  background: #f8eeec;
+}
+
+.room-results__alert h3 {
+  margin: 0;
+  color: #7a3330;
+  font-size: 1.1rem;
+}
+
+.room-results__alert p {
+  margin: 0.5rem 0 0;
+  color: #7a3330;
+}
+
+.spaces-search__field select:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-page);
+}
+
+.room-results__empty p {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .app-header__inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-block: 0.75rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-header__inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: calc(100% - 2rem);
+    padding-block: 0.75rem;
+  }
+
+  .app-main {
+    width: calc(100% - 2rem);
+    padding-block: 2.5rem 4rem;
+  }
+
+  .spaces-intro h1 {
+    font-size: 2rem;
+  }
+
+  .spaces-search {
+    margin-top: 2rem;
+    padding: 1.25rem;
+  }
+
+  .spaces-search__form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .spaces-search__actions {
+    grid-column: auto;
+  }
+
+  .spaces-search__submit {
+    width: 100%;
+  }
+}

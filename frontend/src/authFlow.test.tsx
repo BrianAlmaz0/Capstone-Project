@@ -1,0 +1,345 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, type InitialEntry } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { AuthProvider } from './state/auth'
+import { StudentWorkflowProvider } from './state/studentWorkflow'
+
+const EMAIL = 'ada@myhunter.cuny.edu'
+const USER = { _id: '6650f1c2a1b2c3d4e5f60718', name: 'Ada Lovelace', email: EMAIL }
+const TOKEN = 'test-token'
+
+type Reply = { status?: number; body?: unknown } | 'network-error'
+
+// Replaces fetch with a fake backend. `routes` maps "METHOD /path" to the reply to give;
+// any request that isn't listed fails the test. Returns the requests that were made.
+function fakeBackend(routes: Record<string, Reply>) {
+  const calls: { key: string; body: unknown }[] = []
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`
+      calls.push({ key, body: init?.body ? JSON.parse(init.body as string) : undefined })
+
+      const reply = routes[key]
+      if (!reply) throw new Error(`Unexpected request: ${key}`)
+      if (reply === 'network-error') throw new TypeError('Failed to fetch')
+      return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 })
+    }),
+  )
+
+  return calls
+}
+
+function renderApp(entry: InitialEntry) {
+  return render(
+    <AuthProvider>
+      <StudentWorkflowProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <App />
+        </MemoryRouter>
+      </StudentWorkflowProvider>
+    </AuthProvider>,
+  )
+}
+
+function verifyPage(state: Record<string, unknown> = { email: EMAIL }) {
+  return { pathname: '/verify-email', state }
+}
+
+async function fillSignUp(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Name'), '  Ada Lovelace ')
+  await user.type(screen.getByLabelText('Email'), EMAIL)
+  await user.type(screen.getByLabelText('Password'), 'Secret123')
+  await user.type(screen.getByLabelText('Confirm password'), 'Secret123')
+  await user.click(screen.getByRole('button', { name: 'Create Account' }))
+}
+
+describe('sign up', () => {
+  it('shows the form errors without calling the backend', async () => {
+    const calls = fakeBackend({})
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await user.type(screen.getByLabelText('Email'), 'student@example.com')
+    await user.type(screen.getByLabelText('Password'), 'Secret123')
+    await user.type(screen.getByLabelText('Confirm password'), 'Secret124')
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+
+    expect(screen.getByText('Enter your name.')).toBeInTheDocument()
+    expect(screen.getByText(/Use your Hunter email/)).toBeInTheDocument()
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('creates the account and goes to the verification page', async () => {
+    const calls = fakeBackend({
+      'POST /api/auth/signup': { status: 201, body: { message: 'ok', email: EMAIL, emailSent: true } },
+    })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+
+    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
+    expect(screen.getByText(EMAIL)).toBeInTheDocument()
+    // The name is trimmed, and the code was just sent, so the resend button is counting down
+    expect(calls).toEqual([
+      {
+        key: 'POST /api/auth/signup',
+        body: { name: 'Ada Lovelace', email: EMAIL, password: 'Secret123' },
+      },
+    ])
+    expect(screen.getByRole('button', { name: 'Resend code in 60s' })).toBeDisabled()
+  })
+
+  it('says so when the account exists but the email could not be sent', async () => {
+    fakeBackend({
+      'POST /api/auth/signup': { status: 201, body: { message: 'ok', email: EMAIL, emailSent: false } },
+    })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("couldn't send the email")
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled()
+  })
+
+  it('offers to log in or verify when the email is already registered', async () => {
+    fakeBackend({
+      'POST /api/auth/signup': { status: 409, body: { error: 'A user with that email already exists.' } },
+    })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+
+    const message = await screen.findByRole('alert')
+    expect(message).toHaveTextContent('An account with this email already exists.')
+    expect(within(message).getByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(within(message).getByRole('link', { name: 'verify your email' })).toBeInTheDocument()
+  })
+
+  it('shows a message when the server cannot be reached', async () => {
+    fakeBackend({ 'POST /api/auth/signup': 'network-error' })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the server")
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled()
+  })
+})
+
+describe('email verification', () => {
+  async function enterCode(user: ReturnType<typeof userEvent.setup>, code: string) {
+    await user.type(screen.getByLabelText('Verification code'), code)
+    await user.click(screen.getByRole('button', { name: 'Verify Email' }))
+  }
+
+  it('logs the student in with the right code and opens the app', async () => {
+    const calls = fakeBackend({
+      'POST /api/auth/verify-email': { body: { user: USER, token: TOKEN } },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage({ email: EMAIL, codeJustRequested: true }))
+
+    await enterCode(user, '123456')
+
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Find a Study Space' })).toBeInTheDocument()
+    expect(calls[0]).toEqual({
+      key: 'POST /api/auth/verify-email',
+      body: { email: EMAIL, code: '123456' },
+    })
+    expect(localStorage.getItem('auth_token')).toBe(TOKEN)
+  })
+
+  it('shows the backend message for a wrong code and stays on the page', async () => {
+    fakeBackend({
+      'POST /api/auth/verify-email': {
+        status: 400,
+        body: { error: 'Invalid or expired code. Request a new one.' },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await enterCode(user, '000000')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired code')
+    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
+
+  it('does not call the backend for a code that is not six digits', async () => {
+    const calls = fakeBackend({})
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await enterCode(user, '123')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter exactly six digits.')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('requests a new code and starts the one-minute wait', async () => {
+    const calls = fakeBackend({
+      'POST /api/auth/resend-code': { body: { message: 'A new code has been sent.' } },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await user.click(screen.getByRole('button', { name: 'Resend code' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('A new code has been sent.')
+    expect(screen.getByRole('button', { name: 'Resend code in 60s' })).toBeDisabled()
+    expect(calls).toEqual([{ key: 'POST /api/auth/resend-code', body: { email: EMAIL } }])
+  })
+
+  it('shows the backend message when a new code is requested too soon', async () => {
+    fakeBackend({
+      'POST /api/auth/resend-code': {
+        status: 429,
+        body: { error: 'Wait 40 seconds before requesting another code.' },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await user.click(screen.getByRole('button', { name: 'Resend code' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait 40 seconds')
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled()
+  })
+
+  it('remembers the email when the page is refreshed', () => {
+    renderApp(verifyPage())
+    expect(screen.getByText(EMAIL)).toBeInTheDocument()
+
+    // A refresh keeps sessionStorage but loses the navigation state
+    cleanup()
+    renderApp('/verify-email')
+    expect(screen.getByText(EMAIL)).toBeInTheDocument()
+  })
+
+  it('asks the student to start over when no email is known', () => {
+    renderApp('/verify-email')
+
+    expect(screen.getByText(/don't know which email/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify Email' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeDisabled()
+  })
+})
+
+describe('log in', () => {
+  async function logIn(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Email'), 'Ada@MyHunter.CUNY.edu')
+    await user.type(screen.getByLabelText('Password'), 'Secret123')
+    await user.click(screen.getByRole('button', { name: 'Log In' }))
+  }
+
+  it('shows the form errors without calling the backend', async () => {
+    const calls = fakeBackend({})
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await user.click(screen.getByRole('button', { name: 'Log In' }))
+
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your password.')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('logs in, saves the login, and opens the app', async () => {
+    const calls = fakeBackend({ 'POST /api/auth/login': { body: { user: USER, token: TOKEN } } })
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await logIn(user)
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    // Only the domain is lowercased on the frontend; the backend lowercases the rest
+    expect(calls[0].body).toEqual({ email: 'Ada@myhunter.cuny.edu', password: 'Secret123' })
+    expect(localStorage.getItem('auth_token')).toBe(TOKEN)
+  })
+
+  it('shows the backend message for a wrong email or password', async () => {
+    fakeBackend({
+      'POST /api/auth/login': { status: 401, body: { error: 'Invalid email or password' } },
+    })
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await logIn(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password')
+    expect(localStorage.getItem('auth_token')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Log In' })).toBeEnabled()
+  })
+
+  it('sends a student whose email is not verified to the verification page', async () => {
+    fakeBackend({
+      'POST /api/auth/login': {
+        status: 403,
+        body: { error: 'Email not verified.', needsVerification: true, email: EMAIL },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await logIn(user)
+
+    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
+    expect(screen.getByText(EMAIL)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled()
+  })
+})
+
+describe('staying logged in', () => {
+  it('restores the student after a refresh', async () => {
+    localStorage.setItem('auth_token', TOKEN)
+    fakeBackend({ 'GET /api/auth/me': { body: USER } })
+    renderApp('/spaces')
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
+  })
+
+  it('forgets a token the backend no longer accepts', async () => {
+    localStorage.setItem('auth_token', TOKEN)
+    fakeBackend({
+      'GET /api/auth/me': { status: 401, body: { error: 'Invalid or expired token' } },
+    })
+    renderApp('/spaces')
+
+    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
+
+  it('keeps the token when the server cannot be reached', async () => {
+    localStorage.setItem('auth_token', TOKEN)
+    fakeBackend({ 'GET /api/auth/me': 'network-error' })
+    renderApp('/spaces')
+
+    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(localStorage.getItem('auth_token')).toBe(TOKEN)
+  })
+
+  it('logs out and forgets the token', async () => {
+    localStorage.setItem('auth_token', TOKEN)
+    fakeBackend({ 'GET /api/auth/me': { body: USER } })
+    const user = userEvent.setup()
+    renderApp('/spaces')
+
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+
+    expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
+})
