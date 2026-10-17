@@ -3,6 +3,7 @@ import { MongoClient } from 'mongodb';
 import roomsRouter from './routes/rooms.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
+import availabilityRouter from './routes/availability.js';
 import requireAuth from './middleware/requireAuth.js';
 import { checkEmailConfig } from './services/email.js';
 
@@ -36,6 +37,7 @@ async function start() {
   await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
   app.use('/api/auth', authRouter(db));
+  app.use('/api/availability', availabilityRouter());
   app.use('/api/rooms', roomsRouter(db));
   // Every /api/users route needs a logged-in user
   app.use('/api/users', requireAuth, usersRouter(db));

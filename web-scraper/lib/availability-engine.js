@@ -43,6 +43,10 @@ export function createAvailabilityEngine(input) {
           : null,
         availableUntil: next ? formatMinutes(next.block.startMinutes) : null,
         nextClass: next ? classResult(next) : null,
+        schedule: blocks.map((entry) => ({
+          ...classResult(entry),
+          state: classState(entry.block, normalized.timeMinutes),
+        })),
       });
     }
 
@@ -196,8 +200,10 @@ function classResult({ section, block }) {
   return {
     classNumber: section.classNumber,
     subjectCode: section.subjectCode,
+    subjectName: section.subjectName || section.subjectCode,
     courseTopic: section.courseTopic || section.subjectName || section.subjectCode,
     section: section.section,
+    instructors: Array.isArray(section.instructor) ? section.instructor : [],
     startTime: block.startTime,
     endTime: block.endTime,
   };

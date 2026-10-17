@@ -1,47 +1,73 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  fetchAvailabilityFilters,
+  fetchAvailableRooms,
+  type AvailabilityFilters,
+} from '../api/availability'
 import AppLayout from '../components/AppLayout'
 import RoomResults from '../components/RoomResults'
-import { findSampleAvailability, SAMPLE_DAY_OPTIONS } from '../data/sampleAvailability'
-import { MOCK_ROOM_RESULTS } from '../data/mockRooms'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { RoomAvailability } from '../types/availability'
-import { classifyRoomQuery, listedFloors, normalizeSearchTime, validateSearch } from '../utils/search'
+import type { RoomResult } from '../types/room'
+import { normalizeSearchTime, validateSearch, type RoomQueryStatus } from '../utils/search'
 
-// Temporary frontend choices; replace these with the team's supported building data.
-const TEMPORARY_BUILDING_OPTIONS = [
-  'North Building',
-  'West Building',
-  'Thomas Hunter Hall',
-]
+const SCHEDULE_HINT_ID = 'spaces-schedule-hint'
 
-const SAMPLE_SCHEDULE_HINT_ID = 'spaces-sample-hint'
+function currentLocalTime(): string {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
 
 function SpacesPage() {
-  const { search, setBuilding, setDay, setTime, setFloor, setSubmittedSearch } =
-    useStudentWorkflow()
+  const {
+    search,
+    setBuilding,
+    setDay,
+    setTime,
+    setFloor,
+    setSubmittedSearch,
+    setSearchResults,
+    latestRooms,
+    availabilityByRoomId: savedAvailabilityByRoomId,
+  } = useStudentWorkflow()
   const [errors, setErrors] = useState<ReturnType<typeof validateSearch>>({})
-  const floorOptions = listedFloors(MOCK_ROOM_RESULTS, search.building)
+  const [filters, setFilters] = useState<AvailabilityFilters | null>(null)
+  const [filterError, setFilterError] = useState('')
+  const [rooms, setRooms] = useState<RoomResult[]>([...latestRooms])
+  const [availabilityByRoomId, setAvailabilityByRoomId] = useState<
+    Record<string, RoomAvailability>
+  >({ ...savedAvailabilityByRoomId })
+  const [resultStatus, setResultStatus] = useState<RoomQueryStatus | null>(
+    search.submitted ? (latestRooms.length > 0 ? 'ready' : 'no-match') : null,
+  )
+  const [failureMessage, setFailureMessage] = useState('')
+  const [isSearching, setIsSearching] = useState(false)
+  const floorOptions = filters?.floorsByBuilding[search.building] ?? []
   const submittedCriteria = search.submitted
-  const roomQuery = submittedCriteria
-    ? classifyRoomQuery(MOCK_ROOM_RESULTS, {
-        building: submittedCriteria.building,
-        floor: submittedCriteria.floor,
+
+  useEffect(() => {
+    let active = true
+    fetchAvailabilityFilters()
+      .then((loadedFilters) => {
+        if (active) setFilters(loadedFilters)
       })
-    : null
-  const availabilityByRoomId: Record<string, RoomAvailability | null> = {}
-
-  if (submittedCriteria && roomQuery) {
-    for (const room of roomQuery.rooms) {
-      availabilityByRoomId[room.id] = findSampleAvailability(
-        room.id,
-        submittedCriteria.day,
-        submittedCriteria.time,
-      )
+      .catch((error: unknown) => {
+        if (active) {
+          setFilterError(error instanceof Error ? error.message : 'Could not load schedule filters.')
+        }
+      })
+    return () => {
+      active = false
     }
-  }
+  }, [])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (!filters) {
+      setFilterError('Schedule filters are not available yet. Make sure the backend is running.')
+      return
+    }
 
     const validationErrors = validateSearch(
       {
@@ -51,8 +77,8 @@ function SpacesPage() {
         floor: search.floor,
       },
       {
-        buildings: TEMPORARY_BUILDING_OPTIONS,
-        days: SAMPLE_DAY_OPTIONS.map((option) => option.value),
+        buildings: filters.buildings,
+        days: filters.days.map((option) => option.value),
         floors: floorOptions,
       },
     )
@@ -64,12 +90,34 @@ function SpacesPage() {
       return
     }
 
-    setSubmittedSearch({
+    const resolvedTime = normalizeSearchTime(search.time) || currentLocalTime()
+    if (!search.time) setTime(resolvedTime)
+    const criteria = {
       building: search.building,
       day: search.day,
-      time: normalizeSearchTime(search.time),
+      time: resolvedTime,
       floor: search.floor,
-    })
+    }
+    setSubmittedSearch(criteria)
+    setIsSearching(true)
+    setFailureMessage('')
+
+    try {
+      const result = await fetchAvailableRooms(criteria)
+      setRooms(result.rooms)
+      setAvailabilityByRoomId(result.availabilityByRoomId)
+      setSearchResults(result.rooms, result.availabilityByRoomId)
+      setResultStatus(result.rooms.length > 0 ? 'ready' : 'no-match')
+    } catch (error) {
+      setRooms([])
+      setAvailabilityByRoomId({})
+      setResultStatus('failed')
+      setFailureMessage(
+        error instanceof Error ? error.message : 'The schedule service did not respond.',
+      )
+    } finally {
+      setIsSearching(false)
+    }
   }
 
   return (
@@ -79,21 +127,22 @@ function SpacesPage() {
           <p className="spaces-intro__eyebrow">Hunter College</p>
           <h1>Find a Study Space</h1>
           <p className="spaces-intro__description">
-            Find study spaces by building, day, and time. Availability on this page
-            comes from a demonstration schedule.
+            Find study spaces by building and day using the scraped Hunter course
+            schedule.
           </p>
         </header>
 
         <section className="spaces-search" aria-labelledby="spaces-search-title">
-          <h2 id="spaces-search-title">Search by building, day, and time</h2>
+          <h2 id="spaces-search-title">Search by building and day</h2>
           <p className="spaces-search__description">
             Choose where and when you would like to study.
           </p>
-          <p className="spaces-search__hint" id={SAMPLE_SCHEDULE_HINT_ID}>
-            Demonstration schedules are included for some rooms on Monday and
-            Wednesday at 9:00 AM, 2:00 PM, and 4:00 PM. They are not official Hunter
-            College schedules. A room with no matching sample leaves its schedule blank.
+          <p className="spaces-search__hint" id={SCHEDULE_HINT_ID}>
+            {filters
+              ? `${filters.metadata.coverageNote} ${filters.metadata.totalRooms} rooms and ${filters.metadata.totalSections} class sections are included.`
+              : 'Loading buildings, floors, and schedule information…'}
           </p>
+          {filterError && <p className="spaces-search__error" role="alert">{filterError}</p>}
 
           <form className="spaces-search__form" noValidate onSubmit={handleSubmit}>
             <div className="spaces-search__field">
@@ -115,7 +164,7 @@ function SpacesPage() {
                 }}
               >
                 <option value="">Select a building</option>
-                {TEMPORARY_BUILDING_OPTIONS.map((buildingOption) => (
+                {(filters?.buildings ?? []).map((buildingOption) => (
                   <option key={buildingOption} value={buildingOption}>
                     {buildingOption}
                   </option>
@@ -174,8 +223,8 @@ function SpacesPage() {
                 aria-invalid={Boolean(errors.day)}
                 aria-describedby={
                   errors.day
-                    ? `spaces-day-error ${SAMPLE_SCHEDULE_HINT_ID}`
-                    : SAMPLE_SCHEDULE_HINT_ID
+                    ? `spaces-day-error ${SCHEDULE_HINT_ID}`
+                    : SCHEDULE_HINT_ID
                 }
                 onChange={(event) => {
                   setDay(event.target.value)
@@ -186,7 +235,7 @@ function SpacesPage() {
                 }}
               >
                 <option value="">Select a day</option>
-                {SAMPLE_DAY_OPTIONS.map((dayOption) => (
+                {(filters?.days ?? []).map((dayOption) => (
                   <option key={dayOption.value} value={dayOption.value}>
                     {dayOption.label}
                   </option>
@@ -206,12 +255,11 @@ function SpacesPage() {
                 name="time"
                 type="time"
                 value={search.time}
-                required
                 aria-invalid={Boolean(errors.time)}
                 aria-describedby={
                   errors.time
-                    ? `spaces-time-error ${SAMPLE_SCHEDULE_HINT_ID}`
-                    : SAMPLE_SCHEDULE_HINT_ID
+                    ? `spaces-time-error ${SCHEDULE_HINT_ID}`
+                    : SCHEDULE_HINT_ID
                 }
                 onChange={(event) => {
                   setTime(event.target.value)
@@ -221,6 +269,9 @@ function SpacesPage() {
                   }))
                 }}
               />
+              <p className="spaces-search__hint">
+                Defaults to your current local time. You can choose another time.
+              </p>
               {errors.time && (
                 <p className="spaces-search__error" id="spaces-time-error" role="alert">
                   {errors.time}
@@ -229,19 +280,20 @@ function SpacesPage() {
             </div>
 
             <div className="spaces-search__actions">
-              <button className="spaces-search__submit" type="submit">
-                Find Available Spaces
+              <button className="spaces-search__submit" type="submit" disabled={!filters || isSearching}>
+                {isSearching ? 'Searching…' : 'Find Spaces'}
               </button>
             </div>
           </form>
         </section>
 
-        {roomQuery && submittedCriteria && (
+        {resultStatus && submittedCriteria && (
           <RoomResults
-            rooms={roomQuery.rooms}
+            rooms={rooms}
             criteria={submittedCriteria}
             availabilityByRoomId={availabilityByRoomId}
-            resultStatus={roomQuery.status}
+            resultStatus={resultStatus}
+            failureMessage={failureMessage}
           />
         )}
       </div>

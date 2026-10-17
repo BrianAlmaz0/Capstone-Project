@@ -1,7 +1,7 @@
-import { getSampleDayLabel } from '../data/sampleAvailability'
 import type { AvailabilityDisplay, RoomAvailability } from '../types/availability'
 import type { SearchCriteria } from '../state/studentWorkflow'
 import { formatClockTime } from './time'
+import { getDayLabel } from './day'
 
 export function toAvailabilityDisplay(
   criteria: SearchCriteria | null,
@@ -11,7 +11,11 @@ export function toAvailabilityDisplay(
     return { kind: 'no-selection' }
   }
 
-  const dayLabel = getSampleDayLabel(criteria.day)
+  if (!criteria.time) {
+    return { kind: 'no-time', dayLabel: getDayLabel(criteria.day) }
+  }
+
+  const dayLabel = getDayLabel(criteria.day)
   const timeLabel = formatClockTime(criteria.time)
 
   if (!availability) {

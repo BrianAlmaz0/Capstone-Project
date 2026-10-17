@@ -1,10 +1,10 @@
-import { getSampleDayLabel } from '../data/sampleAvailability'
 import type { SearchCriteria } from '../state/studentWorkflow'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult } from '../types/room'
 import type { RoomQueryStatus } from '../utils/search'
 import { toAvailabilityDisplay } from '../utils/availabilityDisplay'
 import { formatClockTime } from '../utils/time'
+import { getDayLabel } from '../utils/day'
 import RoomCard from './RoomCard'
 
 type RoomResultsProps = {
@@ -22,7 +22,9 @@ function RoomResults({
   resultStatus,
   failureMessage,
 }: RoomResultsProps) {
-  const resultLabel = rooms.length === 1 ? 'sample space' : 'sample spaces'
+  const resultLabel = criteria.time
+    ? rooms.length === 1 ? 'available space' : 'available spaces'
+    : rooms.length === 1 ? 'space' : 'spaces'
   const floorLabel = criteria.floor ? `, floor ${criteria.floor}` : ''
 
   return (
@@ -33,16 +35,12 @@ function RoomResults({
         </h2>
         <p>
           For {criteria.building}
-          {floorLabel} on {getSampleDayLabel(criteria.day)} at{' '}
-          <time dateTime={criteria.time}>{formatClockTime(criteria.time)}</time>
+          {floorLabel} on {getDayLabel(criteria.day)}
+          {criteria.time && (
+            <> at <time dateTime={criteria.time}>{formatClockTime(criteria.time)}</time></>
+          )}
         </p>
       </header>
-
-      <p className="room-results__development-note">
-        Availability is read from a fixed demonstration schedule for the selected day
-        and time. It is not an official Hunter College schedule, and it is not a live
-        result.
-      </p>
 
       {resultStatus === 'failed' ? (
         <div className="room-results__alert" role="alert">
@@ -56,7 +54,7 @@ function RoomResults({
         <div className="room-results__empty" role="status">
           <h3>Room data is unavailable.</h3>
           <p>
-            This building has no rooms in the current sample list. The search itself
+            This building has no rooms in the current schedule. The search itself
             did not fail.
           </p>
         </div>

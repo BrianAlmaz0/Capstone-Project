@@ -1,4 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { RoomAvailability } from '../types/availability'
+import type { RoomResult } from '../types/room'
 
 export type SearchCriteria = {
   building: string
@@ -22,6 +24,13 @@ type StudentWorkflowContextValue = {
   setTime: (time: string) => void
   setFloor: (floor: string) => void
   setSubmittedSearch: (criteria: SearchCriteria | null) => void
+  roomsById: Readonly<Record<string, RoomResult>>
+  latestRooms: readonly RoomResult[]
+  availabilityByRoomId: Readonly<Record<string, RoomAvailability>>
+  setSearchResults: (
+    rooms: readonly RoomResult[],
+    availability: Readonly<Record<string, RoomAvailability>>,
+  ) => void
   favoriteIds: readonly string[]
   isFavorite: (roomId: string) => boolean
   toggleFavorite: (roomId: string) => void
@@ -29,17 +38,29 @@ type StudentWorkflowContextValue = {
 
 const StudentWorkflowContext = createContext<StudentWorkflowContextValue | null>(null)
 
-const INITIAL_SEARCH: SearchState = {
-  building: '',
-  day: '',
-  time: '',
-  floor: '',
-  submitted: null,
+function currentLocalTime(): string {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+function initialSearch(): SearchState {
+  return {
+    building: '',
+    day: '',
+    time: currentLocalTime(),
+    floor: '',
+    submitted: null,
+  }
 }
 
 export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
-  const [search, setSearch] = useState<SearchState>(INITIAL_SEARCH)
+  const [search, setSearch] = useState<SearchState>(initialSearch)
   const [favoriteIds, setFavoriteIds] = useState<string[]>([])
+  const [roomsById, setRoomsById] = useState<Record<string, RoomResult>>({})
+  const [latestRooms, setLatestRooms] = useState<RoomResult[]>([])
+  const [availabilityByRoomId, setAvailabilityByRoomId] = useState<
+    Record<string, RoomAvailability>
+  >({})
 
   const value = useMemo<StudentWorkflowContextValue>(
     () => ({
@@ -64,6 +85,17 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
       setSubmittedSearch: (submitted) => {
         setSearch((current) => ({ ...current, submitted }))
       },
+      roomsById,
+      latestRooms,
+      availabilityByRoomId,
+      setSearchResults: (rooms, availability) => {
+        setLatestRooms([...rooms])
+        setRoomsById((current) => ({
+          ...current,
+          ...Object.fromEntries(rooms.map((room) => [room.id, room])),
+        }))
+        setAvailabilityByRoomId((current) => ({ ...current, ...availability }))
+      },
       favoriteIds,
       isFavorite: (roomId) => favoriteIds.includes(roomId),
       toggleFavorite: (roomId) => {
@@ -74,7 +106,7 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
         )
       },
     }),
-    [favoriteIds, search],
+    [availabilityByRoomId, favoriteIds, latestRooms, roomsById, search],
   )
 
   return (

@@ -1,19 +1,18 @@
 import { Link } from 'react-router-dom'
 import AppLayout from '../components/AppLayout'
 import RoomCard from '../components/RoomCard'
-import { findSampleAvailability, getSampleDayLabel } from '../data/sampleAvailability'
-import { getRoomById } from '../data/mockRooms'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { RoomResult } from '../types/room'
 import { toAvailabilityDisplay } from '../utils/availabilityDisplay'
+import { getDayLabel } from '../utils/day'
 import { formatClockTime } from '../utils/time'
 
 function FavoritesPage() {
-  const { favoriteIds, search } = useStudentWorkflow()
+  const { favoriteIds, search, roomsById, availabilityByRoomId } = useStudentWorkflow()
   const favoriteRooms = favoriteIds
-    .map((roomId) => getRoomById(roomId))
+    .map((roomId) => roomsById[roomId])
     .filter((room): room is RoomResult => room !== undefined)
-  const missingFavoriteIds = favoriteIds.filter((roomId) => getRoomById(roomId) === undefined)
+  const missingFavoriteIds = favoriteIds.filter((roomId) => roomsById[roomId] === undefined)
 
   return (
     <AppLayout>
@@ -29,9 +28,8 @@ function FavoritesPage() {
 
         {search.submitted && favoriteRooms.length > 0 && (
           <p className="room-results__development-note">
-            Availability uses the latest search: {getSampleDayLabel(search.submitted.day)} at{' '}
-            {formatClockTime(search.submitted.time)}. This is a demonstration schedule,
-            not an official Hunter College schedule.
+            Availability uses the latest search: {getDayLabel(search.submitted.day)} at{' '}
+            {formatClockTime(search.submitted.time)}.
           </p>
         )}
 
@@ -50,13 +48,7 @@ function FavoritesPage() {
                 room={room}
                 availabilityDisplay={toAvailabilityDisplay(
                   search.submitted,
-                  search.submitted
-                    ? findSampleAvailability(
-                        room.id,
-                        search.submitted.day,
-                        search.submitted.time,
-                      )
-                    : null,
+                  availabilityByRoomId[room.id] ?? null,
                 )}
               />
             ))}

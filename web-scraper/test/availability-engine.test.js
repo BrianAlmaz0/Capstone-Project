@@ -103,6 +103,18 @@ test('reports a room schedule with past, current, and upcoming states', () => {
   });
   assert.equal(schedule.isOccupied, false);
   assert.deepEqual(schedule.classes.map((item) => item.state), ['past', 'upcoming']);
+  assert.deepEqual(schedule.classes[0].instructors, ['Test Instructor']);
+  assert.equal(schedule.classes[0].courseTopic, 'First Class');
+});
+
+test('includes the full selected-day schedule with each available room', () => {
+  const results = engine.findAvailableRooms({ day: 'Monday', time: '11:00' });
+  const room = results.find((result) => result.roomId === 'west-bldg-w101');
+
+  assert.ok(room);
+  assert.deepEqual(room.schedule.map((item) => item.state), ['past', 'upcoming']);
+  assert.deepEqual(room.schedule[1].instructors, ['Test Instructor']);
+  assert.equal(room.schedule[1].classNumber, '10002');
 });
 
 test('exposes filter options and Fall 2026 metadata', () => {

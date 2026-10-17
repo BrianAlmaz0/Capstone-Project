@@ -13,6 +13,7 @@ export type RoomAvailability = {
 
 export type AvailabilityDisplay =
   | { kind: 'no-selection' }
+  | { kind: 'no-time'; dayLabel: string }
   | { kind: 'missing'; dayLabel: string; timeLabel: string }
   | {
       kind: 'ready'

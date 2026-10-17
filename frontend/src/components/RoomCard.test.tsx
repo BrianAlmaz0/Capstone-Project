@@ -50,4 +50,70 @@ describe('room card', () => {
       'false',
     )
   })
+
+  it('shows the room schedule with class and instructor details', () => {
+    const scheduledRoom: RoomResult = {
+      ...room,
+      schedule: [{
+        classNumber: '10002',
+        subjectCode: 'CSCI',
+        subjectName: 'Computer Science',
+        courseTopic: 'Software Engineering',
+        section: '01-LEC Regular',
+        instructors: ['Ada Lovelace'],
+        startTime: '14:30',
+        endTime: '15:45',
+        state: 'upcoming',
+      }],
+    }
+
+    render(
+      <StudentWorkflowProvider>
+        <MemoryRouter>
+          <RoomCard room={scheduledRoom} availabilityDisplay={{ kind: 'no-selection' }} />
+        </MemoryRouter>
+      </StudentWorkflowProvider>,
+    )
+
+    expect(screen.getByText('CSCI — Software Engineering')).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByText(/Class #10002/)).not.toBeInTheDocument()
+  })
+
+  it('hides schedule details when the room is free for the rest of the day', () => {
+    const scheduledRoom: RoomResult = {
+      ...room,
+      schedule: [{
+        classNumber: '10001',
+        subjectCode: 'CSCI',
+        subjectName: 'Computer Science',
+        courseTopic: 'Morning Class',
+        section: '01-LEC Regular',
+        instructors: ['Grace Hopper'],
+        startTime: '09:00',
+        endTime: '10:00',
+        state: 'past',
+      }],
+    }
+
+    render(
+      <StudentWorkflowProvider>
+        <MemoryRouter>
+          <RoomCard
+            room={scheduledRoom}
+            availabilityDisplay={{
+              kind: 'ready',
+              dayLabel: 'Monday',
+              timeLabel: '2:00 PM',
+              availability: { status: 'available', nextClassStart: null },
+            }}
+          />
+        </MemoryRouter>
+      </StudentWorkflowProvider>,
+    )
+
+    expect(screen.getByText('Free for the rest of the day.')).toBeInTheDocument()
+    expect(screen.queryByText('Today’s classes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Morning Class')).not.toBeInTheDocument()
+  })
 })

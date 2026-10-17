@@ -61,9 +61,7 @@ export function validateSearch(
     errors.day = 'Select a day from the list.'
   }
 
-  if (!time) {
-    errors.time = 'Please choose a time.'
-  } else if (!TIME_PATTERN.test(time)) {
+  if (time && !TIME_PATTERN.test(time)) {
     errors.time = 'Enter a valid time.'
   }
 

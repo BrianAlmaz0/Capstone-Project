@@ -9,13 +9,12 @@ const allowed = {
 }
 
 describe('search validation', () => {
-  it('requires a building, day, and time', () => {
+  it('requires a building and day but allows an empty time', () => {
     expect(
       validateSearch({ building: '', day: '', time: '', floor: '' }, { ...allowed, floors: [] }),
     ).toEqual({
       building: 'Please select a building.',
       day: 'Please select a day.',
-      time: 'Please choose a time.',
     })
   })
 

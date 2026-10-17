@@ -4,12 +4,20 @@ import { formatClockTime, formatDurationMinutes } from '../utils/time'
 type AvailabilitySummaryProps = {
   display: AvailabilityDisplay
   variant?: 'card' | 'detail'
-  sourceNote?: string
 }
 
 export function availabilityStatusLabel(display: AvailabilityDisplay): string {
   if (display.kind === 'ready') {
-    return display.availability.status === 'available' ? 'Available' : 'Unavailable'
+    if (display.availability.status !== 'available') return 'Unavailable'
+
+    const minutes = display.availability.availableDurationMinutes
+    if (minutes !== undefined && minutes <= 15) return 'Ending soon'
+    if (minutes !== undefined && minutes < 60) return 'Limited time'
+    return 'Plenty of time'
+  }
+
+  if (display.kind === 'no-time') {
+    return 'Time not selected'
   }
 
   if (display.kind === 'missing') {
@@ -21,6 +29,13 @@ export function availabilityStatusLabel(display: AvailabilityDisplay): string {
 
 export function availabilityStatusClass(display: AvailabilityDisplay): string {
   if (display.kind === 'ready' && display.availability.status === 'available') {
+    const minutes = display.availability.availableDurationMinutes
+    if (minutes !== undefined && minutes <= 15) {
+      return 'room-card__availability is-critical'
+    }
+    if (minutes !== undefined && minutes < 60) {
+      return 'room-card__availability is-limited'
+    }
     return 'room-card__availability'
   }
 
@@ -31,10 +46,19 @@ export function availabilityStatusClass(display: AvailabilityDisplay): string {
   return 'room-card__availability is-unknown'
 }
 
+export function availabilityToneClass(display: AvailabilityDisplay): string {
+  if (display.kind !== 'ready') return 'is-unknown'
+  if (display.availability.status !== 'available') return 'is-unavailable'
+
+  const minutes = display.availability.availableDurationMinutes
+  if (minutes !== undefined && minutes <= 15) return 'is-critical'
+  if (minutes !== undefined && minutes < 60) return 'is-limited'
+  return 'is-available'
+}
+
 function AvailabilitySummary({
   display,
   variant = 'card',
-  sourceNote,
 }: AvailabilitySummaryProps) {
   const availability = display.kind === 'ready' ? display.availability : null
   const duration =
@@ -52,7 +76,7 @@ function AvailabilitySummary({
         <h2 id="room-availability-title">Availability</h2>
       )}
 
-      {display.kind !== 'no-selection' && variant === 'detail' && (
+      {(display.kind === 'ready' || display.kind === 'missing') && variant === 'detail' && (
         <p className="availability-summary__when">
           For {display.dayLabel} at <time>{display.timeLabel}</time>
         </p>
@@ -71,12 +95,13 @@ function AvailabilitySummary({
       )}
 
       {availability?.status === 'available' &&
-        availability.availableDurationMinutes === undefined && (
+        availability.availableDurationMinutes === undefined &&
+        availability.nextClassStart !== null && (
           <p className="availability-summary__missing">Remaining time is not listed.</p>
         )}
 
       {availability?.nextClassStart === null && (
-        <p className="availability-summary__detail">No later class is listed.</p>
+        <p className="availability-summary__detail">Free for the rest of the day.</p>
       )}
 
       {display.kind === 'missing' && (
@@ -91,9 +116,12 @@ function AvailabilitySummary({
         </p>
       )}
 
-      {variant === 'detail' && sourceNote && (
-        <p className="room-results__development-note">{sourceNote}</p>
+      {display.kind === 'no-time' && (
+        <p className="availability-summary__missing">
+          Choose a time to calculate availability for {display.dayLabel}.
+        </p>
       )}
+
     </div>
   )
 }

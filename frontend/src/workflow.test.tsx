@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './state/auth'
 import { StudentWorkflowProvider } from './state/studentWorkflow'
@@ -18,13 +18,75 @@ function renderApp(path: string) {
   )
 }
 
+const filters = {
+  buildings: ['North Building', 'West Building', 'Thomas Hunter Hall'],
+  floors: ['2', '3'],
+  floorsByBuilding: {
+    'North Building': ['2'],
+    'West Building': ['3'],
+    'Thomas Hunter Hall': [],
+  },
+  days: [
+    { value: 'monday', label: 'Monday' },
+    { value: 'tuesday', label: 'Tuesday' },
+    { value: 'wednesday', label: 'Wednesday' },
+  ],
+  metadata: {
+    term: '2026 Fall Term',
+    totalSections: 846,
+    totalRooms: 218,
+    coverageStartDate: '2026-08-28',
+    coverageEndDate: '2026-12-21',
+    coverageNote: 'Availability is based on the 2026 Fall Term course schedule.',
+  },
+}
+
+function jsonResponse(body: unknown) {
+  return { ok: true, json: async () => body } as Response
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/availability/filters') return jsonResponse(filters)
+
+      const query = new URL(url, 'http://localhost').searchParams
+      const floor = query.get('floor')
+      const results = [
+        {
+          roomId: 'n-201',
+          room: 'N-201',
+          building: 'North Building',
+          floor: '2',
+          availableForMinutes: 90,
+          availableUntil: '16:00',
+        },
+        ...(floor
+          ? []
+          : [{
+              roomId: 'n-205',
+              room: 'N-205',
+              building: 'North Building',
+              floor: '3',
+              availableForMinutes: null,
+              availableUntil: null,
+            }]),
+      ]
+      return jsonResponse({ results, metadata: filters.metadata })
+    }),
+  )
+})
+
 async function searchNorthAtTwo() {
   const user = userEvent.setup()
   renderApp('/spaces')
+  await screen.findByRole('option', { name: 'North Building' })
   await user.selectOptions(screen.getByLabelText('Building'), 'North Building')
   await user.selectOptions(screen.getByLabelText('Day'), 'monday')
   fireEvent.change(screen.getByLabelText('Time'), { target: { value: '14:00' } })
-  await user.click(screen.getByRole('button', { name: 'Find Available Spaces' }))
+  await user.click(screen.getByRole('button', { name: 'Find Spaces' }))
   return user
 }
 
@@ -32,12 +94,12 @@ describe('student workflow', () => {
   it('keeps invalid search errors and does not show rooms', async () => {
     const user = userEvent.setup()
     renderApp('/spaces')
+    await screen.findByRole('option', { name: 'North Building' })
 
-    await user.click(screen.getByRole('button', { name: 'Find Available Spaces' }))
+    await user.click(screen.getByRole('button', { name: 'Find Spaces' }))
 
     expect(screen.getByText('Please select a building.')).toBeInTheDocument()
     expect(screen.getByText('Please select a day.')).toBeInTheDocument()
-    expect(screen.getByText('Please choose a time.')).toBeInTheDocument()
     expect(screen.queryByText(/N-201/)).not.toBeInTheDocument()
   })
 
@@ -53,13 +115,14 @@ describe('student workflow', () => {
 
     await user.selectOptions(screen.getByLabelText('Building'), 'North Building')
     await user.selectOptions(screen.getByLabelText('Floor'), '2')
-    await user.click(screen.getByRole('button', { name: 'Find Available Spaces' }))
+    await user.click(screen.getByRole('button', { name: 'Find Spaces' }))
 
     expect(screen.getByRole('link', { name: /N-201/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /N-205/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /N-201/ }))
-    expect(screen.getByRole('heading', { name: 'North Building — N-201' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'N-201' })).toBeInTheDocument()
+    expect(screen.getByText('North Building')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Availability' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Back to results' }))

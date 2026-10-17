@@ -3,26 +3,27 @@ import AppLayout from '../components/AppLayout'
 import AvailabilitySummary, {
   availabilityStatusClass,
   availabilityStatusLabel,
+  availabilityToneClass,
 } from '../components/AvailabilitySummary'
-import { findSampleAvailability } from '../data/sampleAvailability'
-import { getRoomById } from '../data/mockRooms'
+import RoomSchedule from '../components/RoomSchedule'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import { toAvailabilityDisplay } from '../utils/availabilityDisplay'
 
-const DEMONSTRATION_NOTE =
-  'Demonstration schedule only. This is not an official Hunter College schedule or a live result.'
-
 function RoomDetailsPage() {
   const { roomId } = useParams()
-  const room = roomId ? getRoomById(roomId) : undefined
-  const { search, isFavorite, toggleFavorite } = useStudentWorkflow()
+  const { search, roomsById, availabilityByRoomId, isFavorite, toggleFavorite } =
+    useStudentWorkflow()
+  const room = roomId ? roomsById[roomId] : undefined
   const hasOptionalDetails = room?.capacity !== undefined || (room?.features?.length ?? 0) > 0
   const availabilityDisplay = toAvailabilityDisplay(
     search.submitted,
-    room && search.submitted
-      ? findSampleAvailability(room.id, search.submitted.day, search.submitted.time)
-      : null,
+    room ? availabilityByRoomId[room.id] ?? null : null,
   )
+  const freeForRestOfDay =
+    availabilityDisplay.kind === 'ready' &&
+    availabilityDisplay.availability.status === 'available' &&
+    availabilityDisplay.availability.nextClassStart === null
+  const availabilityTone = availabilityToneClass(availabilityDisplay)
 
   return (
     <AppLayout>
@@ -34,27 +35,24 @@ function RoomDetailsPage() {
         {room ? (
           <article className="room-details__card">
             <header className="room-details__header">
-              <h1>
-                {room.building} — {room.roomName}
-              </h1>
+              <div>
+                <p className="room-card__building">{room.building}</p>
+                <h1>{room.roomName}</h1>
+              </div>
               <span className={availabilityStatusClass(availabilityDisplay)}>
                 {availabilityStatusLabel(availabilityDisplay)}
               </span>
             </header>
 
-            <dl className="room-details__facts">
-              <div>
-                <dt>Building</dt>
-                <dd>{room.building}</dd>
-              </div>
-              <div>
-                <dt>Floor</dt>
-                <dd>{room.floor === null ? 'Not listed' : room.floor}</dd>
-              </div>
-              <div>
-                <dt>Room number</dt>
-                <dd>{room.roomName}</dd>
-              </div>
+            <p className="room-card__floor">
+              {room.floor === null ? 'Floor not listed' : `Floor ${room.floor}`}
+            </p>
+
+            <div className={`room-card__availability-summary ${availabilityTone}`}>
+              <AvailabilitySummary display={availabilityDisplay} variant="detail" />
+            </div>
+
+            {hasOptionalDetails && <dl className="room-details__facts">
               {room.capacity !== undefined && (
                 <div>
                   <dt>Capacity</dt>
@@ -67,21 +65,9 @@ function RoomDetailsPage() {
                   <dd>{room.features.join(', ')}</dd>
                 </div>
               )}
-            </dl>
+            </dl>}
 
-            {!hasOptionalDetails && (
-              <p className="room-details__missing">
-                Capacity and features are not listed for this sample room.
-              </p>
-            )}
-
-            <section aria-labelledby="room-availability-title">
-              <AvailabilitySummary
-                display={availabilityDisplay}
-                variant="detail"
-                sourceNote={DEMONSTRATION_NOTE}
-              />
-            </section>
+            {!freeForRestOfDay && room.schedule !== undefined && <RoomSchedule room={room} />}
 
             <button
               className="room-card__favorite"
@@ -100,7 +86,7 @@ function RoomDetailsPage() {
         ) : (
           <div className="room-results__empty" role="status">
             <h1>This room is unavailable.</h1>
-            <p>This room is not in the current room list. No room request was sent.</p>
+            <p>Return to search and select the room from the current schedule results.</p>
           </div>
         )}
       </div>
