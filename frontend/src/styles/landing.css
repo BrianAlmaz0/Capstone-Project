@@ -353,8 +353,7 @@
 }
 
 .landing-step-card,
-.landing-feature-card,
-.landing-compare__card {
+.landing-feature-card {
   padding: 24px;
   border: 1px solid var(--lp-line);
   border-radius: 20px;
@@ -392,14 +391,12 @@
 }
 
 .landing-step-card h3,
-.landing-feature-card h3,
-.landing-compare__card h3 {
+.landing-feature-card h3 {
   font-size: 1.35rem;
 }
 
 .landing-step-card p:last-child,
-.landing-feature-card p,
-.landing-compare__card p {
+.landing-feature-card p {
   margin-top: 10px;
   color: var(--lp-muted);
 }
@@ -416,20 +413,6 @@
   margin-bottom: 18px;
   border-radius: 999px;
   background: var(--lp-purple);
-}
-
-.landing-compare {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-}
-
-.landing-compare__card--with {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--lp-white), var(--lp-white)) padding-box,
-    linear-gradient(160deg, var(--lp-purple), var(--lp-gold)) border-box;
-  border: 1px solid transparent;
 }
 
 .landing-footer {
@@ -488,8 +471,7 @@
 
   .landing-hero__grid,
   .landing-steps,
-  .landing-features,
-  .landing-compare {
+  .landing-features {
     grid-template-columns: 1fr;
   }
 

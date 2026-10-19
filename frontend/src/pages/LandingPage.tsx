@@ -3,7 +3,6 @@ import LandingHeader from '../components/landing/LandingHeader'
 import FeaturesSection from '../components/landing/FeaturesSection'
 import HeroSection from '../components/landing/HeroSection'
 import HowItWorks from '../components/landing/HowItWorks'
-import ProblemSection from '../components/landing/ProblemSection'
 import '../styles/landing.css'
 
 function LandingPage() {
@@ -14,7 +13,6 @@ function LandingPage() {
         <HeroSection />
         <HowItWorks />
         <FeaturesSection />
-        <ProblemSection />
       </main>
       <LandingFooter />
     </div>

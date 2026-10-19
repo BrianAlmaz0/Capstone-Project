@@ -12,7 +12,6 @@ Copy these into `frontend/src/` on `full_stack`:
 - `components/landing/HeroSection.tsx`
 - `components/landing/HowItWorks.tsx`
 - `components/landing/FeaturesSection.tsx`
-- `components/landing/ProblemSection.tsx`
 - `components/landing/LandingFooter.tsx`
 - `styles/landing.css`
 
