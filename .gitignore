@@ -4,6 +4,7 @@ docs/
 .env
 users.db
 /*.md
+!/LANDING_PAGE_INTEGRATION.md
 test_data/
 .DS_Store
 
