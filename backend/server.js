@@ -10,7 +10,14 @@ import { checkEmailConfig } from './services/email.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 const MONGODB_URI = process.env.MONGODB_URI;
+// When a host puts a proxy in front of the server, set TRUST_PROXY to how many proxies there are
+// (usually 1), so req.ip is the student's address and not the proxy's. The login limits
+// (middleware/rateLimit.js) count by IP, so without it every student would share one count.
+const TRUST_PROXY = process.env.TRUST_PROXY;
 
+if (TRUST_PROXY) {
+  app.set('trust proxy', /^\d+$/.test(TRUST_PROXY) ? Number(TRUST_PROXY) : TRUST_PROXY);
+}
 app.use(express.json());
 
 app.get('/', (req, res) => {

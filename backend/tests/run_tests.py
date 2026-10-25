@@ -41,6 +41,10 @@ DATA_DIR = BACKEND.parent / "web-scraper" / "data"  # the scraper's output, whic
 # Must match TEST_EMAIL_RE in db_inspect.mjs, which deletes these accounts afterwards
 TEST_EMAIL_PREFIX = "hssf-test-"
 TEST_PASSWORD = "Test-password-1234"
+# The test signs up with this password but verifies with TEST_PASSWORD, the way an email's real
+# owner would after someone else signed up with their address first
+SIGNUP_PASSWORD = "Signup-password-1234"
+LOGIN_FAILURES_ALLOWED = 10  # must match LIMITS.loginPerEmail in middleware/rateLimit.js
 
 SERVER_START_TIMEOUT = 20  # seconds
 CODE_TIMEOUT = 5  # seconds to wait for the verification code to be printed
@@ -235,6 +239,19 @@ def _(ctx):
     expect_status(http(ctx, "POST", "/api/auth/signup", body), 400, "signup with gmail.com")
 
 
+@auth("signup refuses an email that hides a second address")
+def _(ctx):
+    for email in (
+        "someone@gmail.com, x@myhunter.cuny.edu",
+        "someone@gmail.com x@myhunter.cuny.edu",
+        "someone@gmail.com;x@myhunter.cuny.edu",
+        '"someone@gmail.com"@myhunter.cuny.edu',
+        "<someone@gmail.com>x@myhunter.cuny.edu",
+    ):
+        body = {"name": "Test", "email": email, "password": TEST_PASSWORD}
+        expect_status(http(ctx, "POST", "/api/auth/signup", body), 400, f"signup with {email!r}")
+
+
 @auth("signup refuses a password shorter than 8 characters")
 def _(ctx):
     body = {"name": "Test", "email": ctx.email, "password": "short"}
@@ -257,7 +274,7 @@ def _(ctx):
 
 @auth("signup creates an unverified account")
 def _(ctx):
-    body = {"name": "  Test User  ", "email": ctx.email, "password": TEST_PASSWORD}
+    body = {"name": "  Test User  ", "email": ctx.email, "password": SIGNUP_PASSWORD}
     reply = expect_status(http(ctx, "POST", "/api/auth/signup", body), 201, "signup")
     check(reply.get("email") == ctx.email, f"signup returned email {reply.get('email')!r}")
     check(reply.get("emailSent") is True, "signup says the verification email wasn't sent")
@@ -272,7 +289,7 @@ def _(ctx):
 
 @auth("login before verifying asks for verification")
 def _(ctx):
-    body = {"email": ctx.email, "password": TEST_PASSWORD}
+    body = {"email": ctx.email, "password": SIGNUP_PASSWORD}
     reply = expect_status(http(ctx, "POST", "/api/auth/login", body), 403, "login before verifying")
     check(reply.get("needsVerification") is True, "reply is missing needsVerification: true")
 
@@ -288,13 +305,21 @@ def _(ctx):
 @auth("a wrong code is refused")
 def _(ctx):
     wrong = f"{(int(ctx.code) + 1) % 1_000_000:06d}"
-    body = {"email": ctx.email, "code": wrong}
+    body = {"email": ctx.email, "code": wrong, "password": TEST_PASSWORD}
     expect_status(http(ctx, "POST", "/api/auth/verify-email", body), 400, "verify with a wrong code")
+
+
+@auth("verifying needs a password, and refuses a weak one")
+def _(ctx):
+    no_password = {"email": ctx.email, "code": ctx.code}
+    expect_status(http(ctx, "POST", "/api/auth/verify-email", no_password), 400, "verify without a password")
+    weak = {"email": ctx.email, "code": ctx.code, "password": "weak"}
+    expect_status(http(ctx, "POST", "/api/auth/verify-email", weak), 400, "verify with a weak password")
 
 
 @auth("the right code verifies the account and logs in")
 def _(ctx):
-    body = {"email": ctx.email, "code": ctx.code}
+    body = {"email": ctx.email, "code": ctx.code, "password": TEST_PASSWORD}
     reply = expect_status(http(ctx, "POST", "/api/auth/verify-email", body), 200, "verify")
     check(reply.get("token"), "verify didn't return a token")
     check(reply.get("user", {}).get("email") == ctx.email, "verify returned the wrong user")
@@ -302,8 +327,14 @@ def _(ctx):
 
 @auth("the code can't be used twice")
 def _(ctx):
-    body = {"email": ctx.email, "code": ctx.code}
+    body = {"email": ctx.email, "code": ctx.code, "password": TEST_PASSWORD}
     expect_status(http(ctx, "POST", "/api/auth/verify-email", body), 400, "verify a second time")
+
+
+@auth("the password from signup no longer works once someone verifies with another")
+def _(ctx):
+    body = {"email": ctx.email, "password": SIGNUP_PASSWORD}
+    expect_status(http(ctx, "POST", "/api/auth/login", body), 401, "login with the signup password")
 
 
 @auth("login with the wrong password is refused")
@@ -354,6 +385,17 @@ def _(ctx):
     expect_status(http(ctx, "DELETE", "/api/users/me", right, ctx.token), 204, "delete with the password")
     login = {"email": ctx.email, "password": TEST_PASSWORD}
     expect_status(http(ctx, "POST", "/api/auth/login", login), 401, "login after deleting")
+
+
+@auth("repeated wrong passwords for one email are rate limited")
+def _(ctx):
+    # A separate address, so the limit can't affect the other tests' account
+    body = {"email": f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu", "password": "Wrong-password-1"}
+    for attempt in range(LOGIN_FAILURES_ALLOWED):
+        expect_status(http(ctx, "POST", "/api/auth/login", body), 401, f"wrong password #{attempt + 1}")
+    reply = expect_status(http(ctx, "POST", "/api/auth/login", body), 429, "one wrong password too many")
+    check("Try again" in reply.get("error", ""), f"429 reply has no usable error: {json.dumps(reply)}")
+    return f"429 after {LOGIN_FAILURES_ALLOWED} wrong passwords"
 
 
 # Suite: seeds ----------------------------------------------------------------

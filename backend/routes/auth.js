@@ -2,14 +2,24 @@ import { Router } from 'express';
 import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { createAuthLimits } from '../middleware/rateLimit.js';
 import requireAuth from '../middleware/requireAuth.js';
 import { sendVerificationCode } from '../services/email.js';
-import { toObjectId } from '../utils.js';
+import { normalizeEmail, toObjectId } from '../utils.js';
 
 const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_NAME_LENGTH = 100;
+const MAX_EMAIL_LENGTH = 254;
 const ALLOWED_DOMAINS = ['hunter.cuny.edu', 'myhunter.cuny.edu', 'login.cuny.edu'];
+
+// Exactly one plain address at an allowed domain. Only letters, digits and . _ % + - may come before
+// the @. A looser check (such as "ends with @myhunter.cuny.edu") lets through
+// "me@gmail.com, x@myhunter.cuny.edu", which the mailer reads as two recipients, so the code
+// reaches an inbox outside CUNY. Commas, spaces, quotes and <> are what make that possible.
+const CUNY_EMAIL = new RegExp(
+  `^[a-z0-9._%+-]+@(?:${ALLOWED_DOMAINS.map((domain) => domain.replaceAll('.', '\\.')).join('|')})$`,
+);
 
 const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
 const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
@@ -26,13 +36,12 @@ function publicUser(user) {
   return { _id: user._id, name: user.name, email: user.email };
 }
 
-function normalizeEmail(email) {
-  return email.trim().toLowerCase();
+// Expects an already normalized (lowercased) email
+function isCunyEmail(email) {
+  return email.length <= MAX_EMAIL_LENGTH && CUNY_EMAIL.test(email);
 }
 
-function isCunyEmail(email) {
-  return ALLOWED_DOMAINS.some((domain) => email.endsWith(`@${domain}`));
-}
+const PASSWORD_RULE = `password must be at least ${MIN_PASSWORD_LENGTH} characters and include an uppercase letter, a lowercase letter and a number`;
 
 // The same rule the frontend's sign-up form shows (frontend/src/utils/validation.ts)
 function isStrongPassword(password) {
@@ -63,10 +72,10 @@ async function newVerificationCode() {
 export default function authRouter(db) {
   const router = Router();
   const users = db.collection('users');
+  const limits = createAuthLimits();
 
   // POST create an unverified account and email it a verification code
-  router.post('/signup', async (req, res) => {
-
+  router.post('/signup', limits.signup, async (req, res) => {
     const { name: rawName, email, password } = req.body ?? {};
 
     if (typeof rawName !== 'string' || !rawName.trim() || typeof email !== 'string' || !email) {
@@ -77,13 +86,13 @@ export default function authRouter(db) {
       return res.status(400).json({ error: `name must be ${MAX_NAME_LENGTH} characters or fewer` });
     }
     if (typeof password !== 'string' || !isStrongPassword(password)) {
-      return res.status(400).json({
-        error: `password must be at least ${MIN_PASSWORD_LENGTH} characters and include an uppercase letter, a lowercase letter and a number`,
-      });
+      return res.status(400).json({ error: PASSWORD_RULE });
     }
     const normalizedEmail = normalizeEmail(email);
     if (!isCunyEmail(normalizedEmail)) {
-      return res.status(400).json({ error: `email must end in @${ALLOWED_DOMAINS.join(', @')}` });
+      return res
+        .status(400)
+        .json({ error: `email must be a single address ending in @${ALLOWED_DOMAINS.join(', @')}` });
     }
 
     const { code, fields } = await newVerificationCode();
@@ -98,7 +107,8 @@ export default function authRouter(db) {
     try {
       await users.insertOne(user);
     } catch (err) {
-      // Also covers unverified accounts: their password is never overwritten by a second signup
+      // Also covers unverified accounts. If someone else signed up with this email first, the owner
+      // takes it over at /verify-email, which sets the password chosen by whoever has the code.
       if (err.code === DUPLICATE_KEY) {
         return res.status(409).json({
           error: 'A user with that email already exists. If it is not verified yet, use /api/auth/resend-code',
@@ -115,11 +125,19 @@ export default function authRouter(db) {
     res.status(201).json({ message, email: user.email, emailSent });
   });
 
-  // POST check a verification code; on success the user is verified and logged in
-  router.post('/verify-email', async (req, res) => {
-    const { email, code } = req.body ?? {};
-    if (typeof email !== 'string' || typeof code !== 'string') {
-      return res.status(400).json({ error: 'email and code are required' });
+  // POST check a verification code and set the account's password; on success the user is verified
+  // and logged in.
+  // The password is set here, not kept from signup, because anyone can sign up with any CUNY
+  // email. Only the inbox owner gets the code, so only they choose the password the account keeps.
+  // Otherwise someone could sign up with a classmate's email first, wait for the classmate to
+  // verify it, and then log in with the password they picked.
+  router.post('/verify-email', limits.verifyEmail, async (req, res) => {
+    const { email, code, password } = req.body ?? {};
+    if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ error: 'email, code and password are required' });
+    }
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({ error: PASSWORD_RULE });
     }
     const user = await users.findOne({ email: normalizeEmail(email) });
     if (user?.isVerified) {
@@ -145,7 +163,7 @@ export default function authRouter(db) {
     await users.updateOne(
       { _id: user._id },
       {
-        $set: { isVerified: true },
+        $set: { isVerified: true, passwordHash: await bcrypt.hash(password, 10) },
         $unset: { verificationCodeHash: '', verificationExpiresAt: '', verificationAttempts: '', lastCodeSentAt: '' },
       },
     );
@@ -153,7 +171,7 @@ export default function authRouter(db) {
   });
 
   // POST send a new verification code (replaces the old one)
-  router.post('/resend-code', async (req, res) => {
+  router.post('/resend-code', limits.resendCode, async (req, res) => {
     const { email } = req.body ?? {};
     if (typeof email !== 'string') {
       return res.status(400).json({ error: 'email is required' });
@@ -162,7 +180,8 @@ export default function authRouter(db) {
     const reply = { message: 'If that account is waiting for verification, a new code has been sent.' };
 
     const user = await users.findOne({ email: normalizeEmail(email) });
-    if (!user || user.isVerified) return res.json(reply);
+    // The email check catches accounts created before signup checked addresses strictly
+    if (!user || user.isVerified || !isCunyEmail(user.email)) return res.json(reply);
 
     const waitMs = (user.lastCodeSentAt?.getTime() ?? 0) + RESEND_COOLDOWN_MS - Date.now();
     if (waitMs > 0) {
@@ -179,7 +198,7 @@ export default function authRouter(db) {
   });
 
   // POST log in with email + password
-  router.post('/login', async (req, res) => {
+  router.post('/login', limits.login, async (req, res) => {
     const { email, password } = req.body ?? {};
     if (typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'email and password are required' });
