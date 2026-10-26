@@ -4,7 +4,7 @@ import AvailabilitySummary, {
   availabilityStatusClass,
   availabilityStatusLabel,
   availabilityToneClass,
-} from './AvailabilitySummary'
+} from '../../components/AvailabilitySummary'
 
 describe('availability display', () => {
   it('shows duration and the next class when both are provided', () => {

@@ -64,6 +64,7 @@ Capstone-Project/
 │   ├── src/state/           search and favorites state (StudentWorkflowProvider)
 │   ├── src/utils/           search rules, form validation, time helpers
 │   ├── src/data/            sample rooms and availability (temporary)
+│   ├── src/test/            the tests (Vitest), arranged like src/
 │   └── docs/                progress report
 └── web-scraper/
     ├── scraper/             the CUNY Global Search scraper
@@ -200,6 +201,18 @@ It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The f
 `backend/` is a Node.js API (Express 5) that stores its data in MongoDB Atlas.
 
 - **Accounts.** Students sign up with a CUNY email (`@hunter.cuny.edu`, `@myhunter.cuny.edu` or `@login.cuny.edu`) and get a 6-digit code to verify it. After verifying, they log in and get a token, which they send with requests that need a login.
+  - **The password is set when the email is verified**, not kept from signup. Anyone can sign up with any CUNY address, but only the inbox owner gets the code, so only they choose the password the account keeps. Otherwise someone could sign up with a classmate's email first and log in once the classmate verified it.
+  - **The email must be one plain address.** Only letters, digits and `. _ % + -` may come before the `@`. A looser check let `me@gmail.com, x@myhunter.cuny.edu` through, and the mailer sent the code to both addresses.
+  - **The auth routes are rate limited** (`backend/middleware/rateLimit.js`). Limits are counted per email (tight) and per IP (loose, because students on campus Wi-Fi can share one IP). A blocked request gets a `429` with `{ error: "Too many attempts. Try again in …" }`.
+
+    | Route | Per email | Per IP |
+    |---|---|---|
+    | `login` (wrong passwords only) | 10 per 15 min | 100 per 15 min |
+    | `signup` | (duplicates are refused anyway) | 30 per hour |
+    | `verify-email` (wrong codes only) | 5 guesses per code | 50 per 15 min |
+    | `resend-code` | 10 per day | 30 per hour |
+
+    The counts are kept in memory, so restarting the server resets them.
 - **Rooms.** The 218 rooms where Hunter classes meet. They're read-only: the API only lets you look them up.
 - **Sections.** The 846 class sections for Fall 2026, with the room, days and times each one meets. They'll be used to tell whether a room is busy. There's no API for them yet.
 
@@ -210,7 +223,7 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | Endpoint | What it does | Login needed |
 |---|---|---|
 | `POST /api/auth/signup` | Create an account `{name, email, password}` and send a code. The password needs 8+ characters with an uppercase letter, a lowercase letter and a number | No |
-| `POST /api/auth/verify-email` | Check the code `{email, code}` and log in | No |
+| `POST /api/auth/verify-email` | Check the code `{email, code, password}`, set the account's password, and log in. The password follows the same rules as signup | No |
 | `POST /api/auth/resend-code` | Send a new code `{email}` | No |
 | `POST /api/auth/login` | Log in `{email, password}` and get a token | No |
 | `GET /api/auth/me` | Get the logged-in user | Yes |
@@ -264,6 +277,8 @@ Routes that need a login expect the header `Authorization: Bearer <token>`.
 
    The API runs at `http://localhost:3001`. Stop it with **Ctrl+C**. Ctrl+Z only pauses it and keeps the port busy.
 
+5. **When you deploy** behind a host's proxy (Render, Railway, nginx…), add `TRUST_PROXY=1` (the number of proxies in front of the server). Without it the server sees every student as the proxy's IP address, so the per-IP rate limits would be shared by everyone. Don't set it for local work: Vite's proxy doesn't need it.
+
 ### Trying it by hand
 
 The verification code is printed in the terminal where the server is running, so you can test without a real inbox. (With `EMAIL_PROVIDER=gmail` it's printed too, except when `NODE_ENV=production`.)
@@ -274,7 +289,7 @@ curl -X POST localhost:3001/api/auth/signup -H "Content-Type: application/json" 
   -d '{"name":"You","email":"you@myhunter.cuny.edu","password":"Hunter1234"}'
 
 curl -X POST localhost:3001/api/auth/verify-email -H "Content-Type: application/json" \
-  -d '{"email":"you@myhunter.cuny.edu","code":"PASTE_CODE"}'
+  -d '{"email":"you@myhunter.cuny.edu","code":"PASTE_CODE","password":"Hunter1234"}'
 
 # Need a new code? Codes expire after 5 minutes
 curl -X POST localhost:3001/api/auth/resend-code -H "Content-Type: application/json" \
@@ -320,7 +335,7 @@ npm run preview      # serves the built site locally
 - **Staying logged in.** `src/state/auth.tsx` keeps the logged-in student. The login token is saved in `localStorage` under `auth_token`. After a refresh, the app asks `GET /api/auth/me` who the token belongs to; an expired token is thrown away, and so is one for a deleted account. Logging out just forgets the token.
 - **The student flow:**
   - **Sign up:** name, email and password → `/verify-email`. If the email is already registered, the page offers **Log in** or **verify your email**. If the account was created but the email couldn't be sent, the verify page says so and **Resend code** is available.
-  - **Verify:** the right code logs the student in and opens `/spaces`. The email is also kept in `sessionStorage`, so refreshing the page doesn't lose it. A new code can be requested once a minute, the same limit the backend enforces.
+  - **Verify:** the right code logs the student in and opens `/spaces`. The code is sent with the password, which the backend saves at this step. Coming from Sign up or Log in, the page reuses the password just typed: it's held in memory (`pendingPassword` in `src/state/auth.tsx`), never in storage. After a refresh, or from the **verify your email** link, it asks the student to choose one. The email is also kept in `sessionStorage`, so refreshing the page doesn't lose it. A new code can be requested once a minute, the same limit the backend enforces.
   - **Log in:** opens `/spaces`. If the password is right but the email was never verified, it goes to `/verify-email`; use **Resend code** there for a fresh code.
   - **Header:** shows the student's name and **Log out** while logged in.
 - **The frontend and backend check the same signup rules** (three CUNY email domains; a name of 1–100 characters; a password of 8+ characters with an uppercase letter, a lowercase letter and a number). The backend is the one that enforces them. If you change a rule, change it in `frontend/src/utils/validation.ts` and `backend/routes/auth.js` together.
@@ -351,7 +366,7 @@ Each part has its own tests. Run them inside that part's folder after `npm insta
 
 The backend suite starts its own copy of the server on port 3099, so it doesn't conflict with `npm run dev`. It then checks two things:
 
-1. **Accounts.** A new user signs up, gets a code, verifies, logs in, uses the protected routes, and deletes their account. Codes are only printed to the terminal during tests, never emailed. It also checks that bad input is refused: a non-CUNY email, a weak password (too short, or missing an uppercase letter, a lowercase letter or a number), a blank or too-long name, a wrong code or password, and a missing token.
+1. **Accounts.** A new user signs up, gets a code, verifies, logs in, uses the protected routes, and deletes their account. Codes are only printed to the terminal during tests, never emailed. It signs up with one password and verifies with another, then checks that the signup password no longer works. It also checks that wrong passwords for one email are blocked after 10 tries, and that bad input is refused: a non-CUNY email, an email hiding a second address, a verification without a password, a weak password (too short, or missing an uppercase letter, a lowercase letter or a number), a blank or too-long name, a wrong code or password, and a missing token.
 2. **Data.** Both seed scripts run twice. Afterwards the database must have exactly one copy of every room and section, and every section must point at a real room.
 
 Each test prints ✓ or ✗. If a test fails, the tests after it in the same group are skipped, and the command exits with an error.
