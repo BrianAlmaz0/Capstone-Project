@@ -78,7 +78,8 @@ export function signup(input: { name: string; email: string; password: string })
   return request<SignupReply>('/api/auth/signup', { method: 'POST', body: input })
 }
 
-export function verifyEmail(input: { email: string; code: string }) {
+// The password becomes the account's password (see backend/routes/auth.js for why)
+export function verifyEmail(input: { email: string; code: string; password: string }) {
   return request<SessionReply>('/api/auth/verify-email', { method: 'POST', body: input })
 }
 

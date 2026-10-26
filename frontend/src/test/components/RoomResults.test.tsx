@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../data/mockRooms'
-import type { SearchCriteria } from '../state/studentWorkflow'
-import RoomResults from './RoomResults'
+import { MOCK_ROOM_RESULTS } from '../../data/mockRooms'
+import type { SearchCriteria } from '../../state/studentWorkflow'
+import RoomResults from '../../components/RoomResults'
 
 const criteria: SearchCriteria = {
   building: 'North Building',

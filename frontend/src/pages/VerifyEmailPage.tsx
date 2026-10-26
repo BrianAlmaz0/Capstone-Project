@@ -2,8 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, resendCode, verifyEmail } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
+import PasswordFields from '../components/PasswordFields'
 import { useAuth } from '../state/auth'
-import { validateVerificationCode } from '../utils/validation'
+import {
+  validatePasswordFields,
+  validateVerificationCode,
+  type PasswordErrors,
+} from '../utils/validation'
 
 // What the sign-up and login pages pass along when they send the student here
 type VerificationNavigationState = {
@@ -39,16 +44,23 @@ function saveEmail(email: string | null) {
 function VerifyEmailPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { signIn } = useAuth()
+  const { signIn, pendingPassword } = useAuth()
   const navigationState = location.state as VerificationNavigationState | null
   const stateEmail =
     typeof navigationState?.email === 'string' && navigationState.email.trim()
       ? navigationState.email.trim()
       : null
   const email = stateEmail ?? readSavedEmail()
+  // The password typed on the sign-up or login page. Without it (after a refresh, or from the
+  // "verify your email" link) the student chooses one here.
+  const knownPassword =
+    email !== null && pendingPassword?.email === email ? pendingPassword.password : null
   const codeJustRequested = navigationState?.codeJustRequested === true
   const [verificationCode, setVerificationCode] = useState('')
   const [codeError, setCodeError] = useState<string>()
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordErrors, setPasswordErrors] = useState<PasswordErrors>({})
   const [verificationFeedback, setVerificationFeedback] = useState('')
   const [isVerifying, setIsVerifying] = useState(false)
   const [resendFeedback, setResendFeedback] = useState(
@@ -82,16 +94,23 @@ function VerifyEmailPage() {
     event.preventDefault()
 
     const validationError = validateVerificationCode(verificationCode)
+    const passwordFieldErrors =
+      knownPassword === null ? validatePasswordFields(password, confirmPassword) : {}
     setCodeError(validationError)
+    setPasswordErrors(passwordFieldErrors)
     setVerificationFeedback('')
 
-    if (validationError || !email) {
+    if (validationError || Object.keys(passwordFieldErrors).length > 0 || !email) {
       return
     }
 
     setIsVerifying(true)
     try {
-      const { user, token } = await verifyEmail({ email, code: verificationCode })
+      const { user, token } = await verifyEmail({
+        email,
+        code: verificationCode,
+        password: knownPassword ?? password,
+      })
       saveEmail(null)
       signIn(user, token)
       navigate('/spaces', { replace: true })
@@ -182,6 +201,35 @@ function VerifyEmailPage() {
               </p>
             )}
           </div>
+
+          {email && knownPassword === null && (
+            <>
+              <p className="auth-field__hint">
+                Choose the password you&apos;ll log in with. You can reuse the one you signed up
+                with.
+              </p>
+              <PasswordFields
+                idPrefix="verify"
+                password={password}
+                confirmPassword={confirmPassword}
+                errors={passwordErrors}
+                onPasswordChange={(value) => {
+                  setPassword(value)
+                  setPasswordErrors((currentErrors) => ({
+                    ...currentErrors,
+                    password: undefined,
+                    ...(confirmPassword && { confirmPassword: undefined }),
+                  }))
+                  setVerificationFeedback('')
+                }}
+                onConfirmPasswordChange={(value) => {
+                  setConfirmPassword(value)
+                  setPasswordErrors((currentErrors) => ({ ...currentErrors, confirmPassword: undefined }))
+                  setVerificationFeedback('')
+                }}
+              />
+            </>
+          )}
 
           <button className="auth-form__submit" type="submit" disabled={!email || isVerifying}>
             {isVerifying ? 'Verifying…' : 'Verify Email'}

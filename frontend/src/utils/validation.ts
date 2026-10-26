@@ -14,11 +14,14 @@ export const SIGN_UP_PASSWORD_REQUIREMENTS = [
   'At least one number',
 ]
 
-export type SignUpErrors = {
-  name?: string
-  email?: string
+export type PasswordErrors = {
   password?: string
   confirmPassword?: string
+}
+
+export type SignUpErrors = PasswordErrors & {
+  name?: string
+  email?: string
 }
 
 export type LoginErrors = {
@@ -27,6 +30,9 @@ export type LoginErrors = {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// What may come before the @ when signing up. Commas, quotes and <> are refused because a mail
+// program can read them as a second recipient (see backend/routes/auth.js)
+const SIGN_UP_LOCAL_PART_PATTERN = /^[a-z0-9._%+-]+$/i
 
 export function normalizeEmail(email: string): string {
   const trimmedEmail = email.trim()
@@ -85,6 +91,12 @@ function validateSignUpEmail(email: string): string | undefined {
     return 'Use your Hunter email (@myhunter.cuny.edu, @hunter.cuny.edu or @login.cuny.edu).'
   }
 
+  const localPart = normalizedEmail.slice(0, normalizedEmail.lastIndexOf('@'))
+
+  if (!SIGN_UP_LOCAL_PART_PATTERN.test(localPart)) {
+    return 'Enter an email address in a valid format.'
+  }
+
   return undefined
 }
 
@@ -120,24 +132,11 @@ function validateName(name: string): string | undefined {
   return undefined
 }
 
-export function validateSignUp(
-  name: string,
-  email: string,
-  password: string,
-  confirmPassword: string,
-): SignUpErrors {
-  const errors: SignUpErrors = {}
-  const nameError = validateName(name)
-  const emailError = validateSignUpEmail(email)
+// A password being chosen, with its confirmation: on the sign-up page, and on the verify page
+// when it doesn't already know the password
+export function validatePasswordFields(password: string, confirmPassword: string): PasswordErrors {
+  const errors: PasswordErrors = {}
   const passwordError = validateSignUpPassword(password)
-
-  if (nameError) {
-    errors.name = nameError
-  }
-
-  if (emailError) {
-    errors.email = emailError
-  }
 
   if (passwordError) {
     errors.password = passwordError
@@ -150,6 +149,27 @@ export function validateSignUp(
   }
 
   return errors
+}
+
+export function validateSignUp(
+  name: string,
+  email: string,
+  password: string,
+  confirmPassword: string,
+): SignUpErrors {
+  const errors: SignUpErrors = {}
+  const nameError = validateName(name)
+  const emailError = validateSignUpEmail(email)
+
+  if (nameError) {
+    errors.name = nameError
+  }
+
+  if (emailError) {
+    errors.email = emailError
+  }
+
+  return { ...errors, ...validatePasswordFields(password, confirmPassword) }
 }
 
 export function validateVerificationCode(code: string): string | undefined {
