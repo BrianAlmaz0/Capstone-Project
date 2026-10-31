@@ -20,7 +20,7 @@ function readDataFile(name) {
   return JSON.parse(readFileSync(new URL(name, DATA_DIRECTORY), 'utf8'));
 }
 
-const engine = createAvailabilityEngine({
+export const engine = createAvailabilityEngine({
   sections: readDataFile('hunter-all-subjects-schedule.json'),
   rooms: readDataFile('hunter-room-inventory.json'),
   summary: readDataFile('scrape-summary.json'),

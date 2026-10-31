@@ -1,4 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import type { RoomResult } from '../types/room'
+import RoomCheckin from '../components/RoomCheckin'
 import AppLayout from '../components/AppLayout'
 import AvailabilitySummary, {
   availabilityStatusClass,
@@ -13,7 +16,20 @@ function RoomDetailsPage() {
   const { roomId } = useParams()
   const { search, roomsById, availabilityByRoomId, isFavorite, toggleFavorite } =
     useStudentWorkflow()
-  const room = roomId ? roomsById[roomId] : undefined
+  const [loadedRoom, setLoadedRoom] = useState<RoomResult | null>(null)
+  useEffect(() => {
+    let live = true
+    setLoadedRoom(null)
+    if (roomId && !roomsById[roomId]) {
+      fetch(`/api/rooms/${encodeURIComponent(roomId)}`).then(async response => {
+        if (!response.ok) return
+        const data = await response.json()
+        if (live) setLoadedRoom({ id: data._id, roomName: data.room, building: data.building, floor: data.floor })
+      }).catch(() => {})
+    }
+    return () => { live = false }
+  }, [roomId, roomsById])
+  const room = roomId ? roomsById[roomId] ?? (loadedRoom?.id === roomId ? loadedRoom : undefined) : undefined
   const hasOptionalDetails = room?.capacity !== undefined || (room?.features?.length ?? 0) > 0
   const availabilityDisplay = toAvailabilityDisplay(
     search.submitted,
@@ -68,6 +84,7 @@ function RoomDetailsPage() {
             </dl>}
 
             {!freeForRestOfDay && room.schedule !== undefined && <RoomSchedule room={room} />}
+            <RoomCheckin roomId={room.id} />
 
             <button
               className="room-card__favorite"

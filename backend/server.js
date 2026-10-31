@@ -5,6 +5,7 @@ import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import availabilityRouter from './routes/availability.js';
 import requireAuth from './middleware/requireAuth.js';
+import checkinsRouter from './routes/checkins.js';
 import { checkEmailConfig } from './services/email.js';
 
 const app = express();
@@ -37,6 +38,8 @@ async function start() {
   await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
   app.use('/api/auth', authRouter(db));
+  await db.collection('checkins').createIndex({ endsAt: 1 });
+  app.use('/api/checkins', checkinsRouter(db));
   app.use('/api/availability', availabilityRouter());
   app.use('/api/rooms', roomsRouter(db));
   // Every /api/users route needs a logged-in user

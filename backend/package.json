@@ -8,7 +8,8 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "seed:rooms": "node --env-file-if-exists=.env scripts/seed-rooms.js",
     "seed:sections": "node --env-file-if-exists=.env scripts/seed-sections.js",
-    "test": "python3 tests/run_tests.py"
+    "test": "python3 tests/run_tests.py",
+    "test:checkins": "node --test tests/checkins.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

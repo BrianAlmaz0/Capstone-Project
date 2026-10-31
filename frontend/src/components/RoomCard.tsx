@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { CheckinCount } from '../state/checkins'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { AvailabilityDisplay } from '../types/availability'
 import type { RoomResult } from '../types/room'
@@ -42,6 +43,7 @@ function RoomCard({ room, availabilityDisplay }: RoomCardProps) {
         <div className={`room-card__availability-summary ${availabilityTone}`}>
           <AvailabilitySummary display={availabilityDisplay} />
         </div>
+        <CheckinCount roomId={room.id} />
         {showSchedule && <RoomSchedule room={room} />}
       </Link>
       <button

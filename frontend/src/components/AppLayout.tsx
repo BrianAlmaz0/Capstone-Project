@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ActiveCheckin } from './RoomCheckin'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../state/auth'
 import '../styles/app.css'
@@ -66,7 +67,7 @@ function AppLayout({ children }: AppLayoutProps) {
         </div>
       </header>
 
-      <main className="app-main">{children}</main>
+      <main className="app-main"><ActiveCheckin />{children}</main>
     </div>
   )
 }

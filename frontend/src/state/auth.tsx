@@ -12,6 +12,7 @@ import { ApiError, getMe, type PublicUser } from '../api/auth'
 const TOKEN_KEY = 'auth_token'
 
 type AuthContextValue = {
+  token: string | null
   user: PublicUser | null
   // True while a saved token is being checked with the backend after a page load
   isRestoring: boolean
@@ -40,6 +41,7 @@ function storeToken(token: string | null) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState(readStoredToken)
   const [user, setUser] = useState<PublicUser | null>(null)
   const [isRestoring, setIsRestoring] = useState(() => readStoredToken() !== null)
 
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = useCallback((signedInUser: PublicUser, token: string) => {
+    setToken(token)
     storeToken(token)
     setUser(signedInUser)
     setIsRestoring(false)
@@ -77,13 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Tokens aren't tracked by the server, so logging out just forgets the token
   const signOut = useCallback(() => {
+    setToken(null)
     storeToken(null)
     setUser(null)
   }, [])
 
   const value = useMemo(
-    () => ({ user, isRestoring, signIn, signOut }),
-    [user, isRestoring, signIn, signOut],
+    () => ({ user, token, isRestoring, signIn, signOut }),
+    [user, token, isRestoring, signIn, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

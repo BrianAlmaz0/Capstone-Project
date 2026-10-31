@@ -710,3 +710,89 @@
     width: 100%;
   }
 }
+.room-checkin {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #cbd8ce;
+  border-radius: 12px;
+  background: #f4f7f2;
+}
+.checkin-count { font-weight: 650; color: #234c3b; }
+.active-checkin {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  padding: .55rem max(1rem, calc((100vw - 1152px) / 2)) calc(.55rem + env(safe-area-inset-bottom));
+  background: rgb(145 24 39 / 45%);
+  transition: background-color 180ms ease;
+  color: white;
+  box-shadow: 0 -4px 24px rgb(70 10 20 / 20%);
+  max-height: 45dvh;
+  overflow-y: auto;
+}
+@media (hover: hover) {
+  .active-checkin:hover { background-color: rgb(145 24 39 / 92%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .active-checkin { transition: none; }
+}
+.checkin-dialog {
+  width: min(460px, calc(100vw - 2rem));
+  box-sizing: border-box;
+  border: 1px solid #cbd8ce;
+  border-radius: 16px;
+  padding: 1.5rem;
+  color: #202d30;
+  background: #fffdf8;
+}
+.checkin-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.checkin-dialog label { display: grid; gap: .5rem; margin-top: 1rem; }
+.checkin-dialog input { padding: .65rem; font: inherit; }
+.checkin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.room-checkin button, .active-checkin button {
+  padding: .65rem 1rem;
+  border: 1px solid #234c3b;
+  border-radius: 8px;
+  background: #234c3b;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.room-checkin button:disabled, .active-checkin button:disabled { opacity: .5; cursor: not-allowed; }
+.room-checkin [role='alert'], .active-checkin [role='alert'] { color: #942f27; }
+.app-main:has(.active-checkin) { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+.app-main:has(.active-checkin__controls) { padding-bottom: calc(16rem + env(safe-area-inset-bottom)); }
+.active-checkin__row, .active-checkin__actions, .active-checkin__controls {
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+}
+.active-checkin__row { flex-wrap: nowrap; }
+.active-checkin button { background: white; color: #8b1624; border-color: white; font-weight: 650; padding: .5rem .75rem; }
+.active-checkin button:focus-visible, .active-checkin a:focus-visible { outline: 3px solid #ffe290; outline-offset: 3px; }
+.active-checkin .active-checkin__summary { display: flex; align-items: center; justify-content: space-between; flex: 1; gap: 1.25rem; text-align: left; background: transparent; color: white; border-color: transparent; padding: 0; }
+.active-checkin__room { display: block; font-weight: 400; margin-top: .2rem; text-transform: capitalize; }
+.active-checkin__clock { font-size: 1.45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.active-checkin__clock small { display: block; font-size: .75rem; font-weight: 400; }
+.active-checkin__controls { margin-top: 1rem; border-top: 1px solid #ffffff55; padding-top: 1rem; }
+.active-checkin__controls label { display: flex; align-items: center; gap: .5rem; }
+.active-checkin__controls input { width: 5rem; padding: .5rem; border-radius: 6px; border: 1px solid white; font: inherit; }
+.active-checkin__controls p { flex-basis: 100%; margin: 0; font-size: .85rem; }
+.active-checkin a, .active-checkin [role='alert'] { color: white; }
+@media (max-width: 600px) {
+  .active-checkin { padding: .4rem .8rem calc(.4rem + env(safe-area-inset-bottom)); }
+  .active-checkin__row { flex-wrap: wrap; }
+  .active-checkin .active-checkin__summary { min-width: 0; width: 100%; min-height: 44px; gap: .6rem; }
+  .active-checkin__summary > span:first-child { flex: 1; min-width: 0; }
+  .active-checkin__summary strong { font-size: .75rem; }
+  .active-checkin__room { font-size: .85rem; margin-top: .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .active-checkin__clock { font-size: 1.25rem; }
+  .active-checkin__clock small { font-size: .65rem; }
+  .active-checkin__summary::after { content: '⌃'; font-size: 1.2rem; }
+  .active-checkin__summary[aria-expanded='true']::after { content: '⌄'; }
+  .active-checkin__actions { display: none; width: 100%; }
+  .active-checkin:has(.active-checkin__controls) .active-checkin__actions { display: flex; }
+  .active-checkin__actions button { flex: 1; }
+  .active-checkin__controls { margin-top: .6rem; padding-top: .6rem; gap: .5rem; }
+  .active-checkin__controls p { font-size: .75rem; }
+}
