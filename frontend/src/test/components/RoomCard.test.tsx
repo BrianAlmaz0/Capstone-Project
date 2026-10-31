@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { StudentWorkflowProvider } from '../state/studentWorkflow'
-import type { RoomResult } from '../types/room'
-import RoomCard from './RoomCard'
+import { StudentWorkflowProvider } from '../../state/studentWorkflow'
+import type { RoomResult } from '../../types/room'
+import RoomCard from '../../components/RoomCard'
 
 const room: RoomResult = {
   id: 'n-205',

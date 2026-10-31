@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../data/mockRooms'
-import { classifyRoomQuery, listedFloors, validateSearch } from './search'
+import { MOCK_ROOM_RESULTS } from '../../data/mockRooms'
+import { classifyRoomQuery, listedFloors, validateSearch } from '../../utils/search'
 
 const allowed = {
   buildings: ['North Building', 'West Building', 'Thomas Hunter Hall'],

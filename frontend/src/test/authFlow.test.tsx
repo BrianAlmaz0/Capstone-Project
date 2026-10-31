@@ -2,9 +2,9 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, type InitialEntry } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import App from './App'
-import { AuthProvider } from './state/auth'
-import { StudentWorkflowProvider } from './state/studentWorkflow'
+import App from '../App'
+import { AuthProvider } from '../state/auth'
+import { StudentWorkflowProvider } from '../state/studentWorkflow'
 
 const EMAIL = 'ada@myhunter.cuny.edu'
 const USER = { _id: '6650f1c2a1b2c3d4e5f60718', name: 'Ada Lovelace', email: EMAIL }
@@ -95,6 +95,27 @@ describe('sign up', () => {
     expect(screen.getByRole('button', { name: 'Resend code in 60s' })).toBeDisabled()
   })
 
+  it('verifies with the sign-up password, without asking for it again', async () => {
+    const calls = fakeBackend({
+      'POST /api/auth/signup': { status: 201, body: { message: 'ok', email: EMAIL, emailSent: true } },
+      'POST /api/auth/verify-email': { body: { user: USER, token: TOKEN } },
+    })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+    await screen.findByRole('heading', { name: 'Verify your email' })
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Verification code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verify Email' }))
+
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(calls[1]).toEqual({
+      key: 'POST /api/auth/verify-email',
+      body: { email: EMAIL, code: '123456', password: 'Secret123' },
+    })
+  })
+
   it('says so when the account exists but the email could not be sent', async () => {
     fakeBackend({
       'POST /api/auth/signup': { status: 201, body: { message: 'ok', email: EMAIL, emailSent: false } },
@@ -141,13 +162,24 @@ describe('email verification', () => {
     await user.click(screen.getByRole('button', { name: 'Verify Email' }))
   }
 
-  it('logs the student in with the right code and opens the app', async () => {
+  // Opening the verify page directly (as after a refresh), it doesn't know the password and asks
+  async function choosePassword(
+    user: ReturnType<typeof userEvent.setup>,
+    password = 'Chosen123',
+    confirmation = password,
+  ) {
+    await user.type(screen.getByLabelText('Password'), password)
+    await user.type(screen.getByLabelText('Confirm password'), confirmation)
+  }
+
+  it('logs the student in with the right code and the password they choose', async () => {
     const calls = fakeBackend({
       'POST /api/auth/verify-email': { body: { user: USER, token: TOKEN } },
     })
     const user = userEvent.setup()
     renderApp(verifyPage({ email: EMAIL, codeJustRequested: true }))
 
+    await choosePassword(user)
     await enterCode(user, '123456')
 
     expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
@@ -155,9 +187,21 @@ describe('email verification', () => {
     expect(screen.getByRole('heading', { name: 'Find a Study Space' })).toBeInTheDocument()
     expect(calls[0]).toEqual({
       key: 'POST /api/auth/verify-email',
-      body: { email: EMAIL, code: '123456' },
+      body: { email: EMAIL, code: '123456', password: 'Chosen123' },
     })
     expect(localStorage.getItem('auth_token')).toBe(TOKEN)
+  })
+
+  it('checks the chosen password before calling the backend', async () => {
+    const calls = fakeBackend({})
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await choosePassword(user, 'Chosen123', 'Chosen124')
+    await enterCode(user, '123456')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match.')
+    expect(calls).toHaveLength(0)
   })
 
   it('shows the backend message for a wrong code and stays on the page', async () => {
@@ -170,6 +214,7 @@ describe('email verification', () => {
     const user = userEvent.setup()
     renderApp(verifyPage())
 
+    await choosePassword(user)
     await enterCode(user, '000000')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired code')
@@ -182,6 +227,7 @@ describe('email verification', () => {
     const user = userEvent.setup()
     renderApp(verifyPage())
 
+    await choosePassword(user)
     await enterCode(user, '123')
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter exactly six digits.')
@@ -284,11 +330,12 @@ describe('log in', () => {
   })
 
   it('sends a student whose email is not verified to the verification page', async () => {
-    fakeBackend({
+    const calls = fakeBackend({
       'POST /api/auth/login': {
         status: 403,
         body: { error: 'Email not verified.', needsVerification: true, email: EMAIL },
       },
+      'POST /api/auth/verify-email': { body: { user: USER, token: TOKEN } },
     })
     const user = userEvent.setup()
     renderApp('/login')
@@ -298,6 +345,13 @@ describe('log in', () => {
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
     expect(screen.getByText(EMAIL)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled()
+
+    // The login password is reused, so verifying asks only for the code
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Verification code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verify Email' }))
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(calls[1].body).toEqual({ email: EMAIL, code: '123456', password: 'Secret123' })
   })
 })
 

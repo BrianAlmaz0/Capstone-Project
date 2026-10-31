@@ -2,25 +2,21 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, signup } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
-import {
-  normalizeEmail,
-  SIGN_UP_PASSWORD_REQUIREMENTS,
-  validateSignUp,
-  type SignUpErrors,
-} from '../utils/validation'
+import PasswordFields from '../components/PasswordFields'
+import { useAuth } from '../state/auth'
+import { normalizeEmail, validateSignUp, type SignUpErrors } from '../utils/validation'
 
 function SignUpPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false)
-  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false)
   const [errors, setErrors] = useState<SignUpErrors>({})
   const [formError, setFormError] = useState('')
   const [accountExists, setAccountExists] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
+  const { rememberPassword } = useAuth()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,6 +37,8 @@ function SignUpPage() {
         email: normalizeEmail(email),
         password,
       })
+      // The verify page sends it with the code, so the student doesn't type it twice
+      rememberPassword(reply.email, password)
       navigate('/verify-email', {
         state: { email: reply.email, emailSent: reply.emailSent, codeJustRequested: true },
       })
@@ -111,101 +109,24 @@ function SignUpPage() {
             )}
           </div>
 
-          <div className="auth-field">
-            <label htmlFor="signup-password">Password</label>
-            <div className="auth-password">
-              <input
-                id="signup-password"
-                name="password"
-                type={isPasswordVisible ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={password}
-                required
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password
-                    ? 'signup-password-hint signup-password-error'
-                    : 'signup-password-hint'
-                }
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  setErrors((currentErrors) => ({ ...currentErrors, password: undefined }))
-                  if (confirmPassword) {
-                    setErrors((currentErrors) => ({
-                      ...currentErrors,
-                      confirmPassword: undefined,
-                    }))
-                  }
-                }}
-              />
-              <button
-                className="auth-password__toggle"
-                type="button"
-                aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
-                aria-pressed={isPasswordVisible}
-                onClick={() => setIsPasswordVisible((isVisible) => !isVisible)}
-              >
-                {isPasswordVisible ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            <ul className="auth-password-requirements" id="signup-password-hint">
-              {SIGN_UP_PASSWORD_REQUIREMENTS.map((requirement) => (
-                <li key={requirement}>{requirement}</li>
-              ))}
-            </ul>
-            {errors.password && (
-              <p className="auth-field__error" id="signup-password-error" role="alert">
-                {errors.password}
-              </p>
-            )}
-          </div>
-
-          <div className="auth-field">
-            <label htmlFor="signup-confirm-password">Confirm password</label>
-            <div className="auth-password">
-              <input
-                id="signup-confirm-password"
-                name="confirmPassword"
-                type={isConfirmPasswordVisible ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={confirmPassword}
-                required
-                aria-invalid={Boolean(errors.confirmPassword)}
-                aria-describedby={
-                  errors.confirmPassword ? 'signup-confirm-password-error' : undefined
-                }
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value)
-                  setErrors((currentErrors) => ({
-                    ...currentErrors,
-                    confirmPassword: undefined,
-                  }))
-                }}
-              />
-              <button
-                className="auth-password__toggle"
-                type="button"
-                aria-label={
-                  isConfirmPasswordVisible
-                    ? 'Hide confirmation password'
-                    : 'Show confirmation password'
-                }
-                aria-pressed={isConfirmPasswordVisible}
-                onClick={() => setIsConfirmPasswordVisible((isVisible) => !isVisible)}
-              >
-                {isConfirmPasswordVisible ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {errors.confirmPassword && (
-              <p
-                className="auth-field__error"
-                id="signup-confirm-password-error"
-                role="alert"
-              >
-                {errors.confirmPassword}
-              </p>
-            )}
-          </div>
+          <PasswordFields
+            idPrefix="signup"
+            password={password}
+            confirmPassword={confirmPassword}
+            errors={errors}
+            onPasswordChange={(value) => {
+              setPassword(value)
+              setErrors((currentErrors) => ({
+                ...currentErrors,
+                password: undefined,
+                ...(confirmPassword && { confirmPassword: undefined }),
+              }))
+            }}
+            onConfirmPasswordChange={(value) => {
+              setConfirmPassword(value)
+              setErrors((currentErrors) => ({ ...currentErrors, confirmPassword: undefined }))
+            }}
+          />
 
           <button className="auth-form__submit" type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Creating account…' : 'Create Account'}

@@ -18,6 +18,11 @@ type AuthContextValue = {
   isRestoring: boolean
   signIn: (user: PublicUser, token: string) => void
   signOut: () => void
+  // The password typed on the sign-up or login page, for the verify page to send with the code
+  // (the backend sets the password at verification). Kept in memory only, never in storage, so
+  // a refresh forgets it and the verify page asks for it instead.
+  pendingPassword: { email: string; password: string } | null
+  rememberPassword: (email: string, password: string) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -44,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState(readStoredToken)
   const [user, setUser] = useState<PublicUser | null>(null)
   const [isRestoring, setIsRestoring] = useState(() => readStoredToken() !== null)
+  const [pendingPassword, setPendingPassword] = useState<AuthContextValue['pendingPassword']>(null)
 
   // After a refresh, ask the backend who the saved token belongs to
   useEffect(() => {
@@ -76,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     storeToken(token)
     setUser(signedInUser)
     setIsRestoring(false)
+    setPendingPassword(null)
   }, [])
 
   // Tokens aren't tracked by the server, so logging out just forgets the token
@@ -83,11 +90,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null)
     storeToken(null)
     setUser(null)
+    setPendingPassword(null)
+  }, [])
+
+  const rememberPassword = useCallback((email: string, password: string) => {
+    setPendingPassword({ email, password })
   }, [])
 
   const value = useMemo(
-    () => ({ user, token, isRestoring, signIn, signOut }),
-    [user, token, isRestoring, signIn, signOut],
+    () => ({
+      user,
+      token,
+      isRestoring,
+      signIn,
+      signOut,
+      pendingPassword,
+      rememberPassword,
+    }),
+    [
+      user,
+      token,
+      isRestoring,
+      signIn,
+      signOut,
+      pendingPassword,
+      rememberPassword,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -3,7 +3,7 @@ import {
   validateLogin,
   validateSignUp,
   validateVerificationCode,
-} from './validation'
+} from '../../utils/validation'
 
 describe('login validation', () => {
   it('requires an email and a password', () => {
@@ -52,6 +52,15 @@ describe('sign-up validation', () => {
   it('accepts a Hunter email when the domain casing differs', () => {
     expect(validateSignUp(NAME, 'student@MyHunter.CUNY.edu', 'Secret123', 'Secret123')).toEqual({})
   })
+
+  it.each(['someone,x@myhunter.cuny.edu', '"someone"@myhunter.cuny.edu', 'some<one>@myhunter.cuny.edu'])(
+    'rejects %s, which a mail program could read as another recipient',
+    (email) => {
+      expect(validateSignUp(NAME, email, 'Secret123', 'Secret123').email).toBe(
+        'Enter an email address in a valid format.',
+      )
+    },
+  )
 
   it('rejects a password that misses a required character type', () => {
     expect(

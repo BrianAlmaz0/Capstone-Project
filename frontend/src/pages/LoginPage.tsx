@@ -13,7 +13,7 @@ function LoginPage() {
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
-  const { signIn } = useAuth()
+  const { signIn, rememberPassword } = useAuth()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,6 +36,8 @@ function LoginPage() {
         // The password was right but the email was never verified: finish verifying
         const unverifiedEmail =
           typeof error.body.email === 'string' ? error.body.email : normalizeEmail(email)
+        // The backend just accepted this password, so the verify page can send it with the code
+        rememberPassword(unverifiedEmail, password)
         navigate('/verify-email', { state: { email: unverifiedEmail } })
         return
       }
