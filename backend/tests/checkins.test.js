@@ -55,7 +55,7 @@ test('routes filter expired stays, omit identities, restrict writes to the authe
     const res = { statusCode: 200, body: null,
       status(value) { this.statusCode = value; return this; },
       json(value) { this.body = value; return this; }, end() {} };
-    await layer.route.stack[0].handle({ body, user: { userId: 'alice' } }, res, error => { throw error; });
+    await layer.route.stack.at(-1).handle({ body, user: { userId: 'alice' } }, res, error => { throw error; });
     return res;
   }
   assert.deepEqual((await call('get', '/counts')).body, { room: 3 });
@@ -73,4 +73,52 @@ test('routes filter expired stays, omit identities, restrict writes to the authe
     assert.equal(response.body.code, 'ALREADY_CHECKED_IN');
     assert.equal(observedFilter._id, 'alice');
   }
+});
+
+function checkinsHarness(onFindOneAndUpdate) {
+  const collection = { findOneAndUpdate: onFindOneAndUpdate, async updateOne() {} };
+  const router = checkinsRouter({ collection: () => collection });
+  return async function call(method, path, body = {}) {
+    const layer = router.stack.find(item => item.route?.path === path && item.route.methods[method]);
+    const res = { statusCode: 200, body: null,
+      status(value) { this.statusCode = value; return this; },
+      json(value) { this.body = value; return this; }, end() {} };
+    await layer.route.stack.at(-1).handle({ body, user: { userId: 'alice' } }, res, error => { throw error; });
+    return res;
+  };
+}
+
+test('check-in write routes have a rate limiter before the handler', () => {
+  const router = checkinsRouter({ collection: () => ({}) });
+  for (const method of ['put', 'delete']) {
+    const layer = router.stack.find(item => item.route?.path === '/mine' && item.route.methods[method]);
+    assert.ok(layer.route.stack.length > 1);
+  }
+  const read = router.stack.find(item => item.route?.path === '/mine' && item.route.methods.get);
+  assert.equal(read.route.stack.length, 1);
+});
+
+test('check-in rejects a missing, blank or non-string roomId with 400', async () => {
+  const call = checkinsHarness(async () => { throw new Error('should not write'); });
+  for (const roomId of [undefined, null, 5, {}, '', '   ']) {
+    const response = await call('put', '/mine', { roomId, durationMinutes: 1 });
+    assert.equal(response.statusCode, 400);
+    assert.equal(typeof response.body.error, 'string');
+  }
+});
+
+test('check-in stores the trimmed roomId', async () => {
+  let stored;
+  const call = checkinsHarness(async (filter, update) => {
+    stored = { filter, update };
+    return { roomId: update.$set.roomId, startedAt: new Date(), endsAt: new Date() };
+  });
+  // Use a room free right now; skip when the schedule leaves none (like the test above).
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const room = engine.findAvailableRooms({ day: parts.weekday, time: `${parts.hour}:${parts.minute}` }).find(r => checkinWindow(engine, r.roomId).maxMinutes >= 2);
+  if (!room) return;
+  const response = await call('put', '/mine', { roomId: `  ${room.roomId} `, durationMinutes: 1 });
+  assert.equal(response.statusCode, 200);
+  assert.equal(stored.update.$set.roomId, room.roomId);
+  assert.equal(stored.filter.$or[0].roomId, room.roomId);
 });

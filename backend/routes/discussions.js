@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { rateLimit } from 'express-rate-limit';
 import requireAuth from '../middleware/requireAuth.js';
+import optionalAuth from '../middleware/optionalAuth.js';
 import { engine } from './availability.js';
 
 export function validatePost(body, now = new Date()) {
@@ -17,6 +18,17 @@ export function validatePost(body, now = new Date()) {
   return { category, text: text.trim(), relevantUntil: end };
 }
 
+// Public display name: first name plus last initial, e.g. "Maria Gonzalez" -> "Maria G.".
+// Full names stay in the database; only API responses are shortened.
+export function publicAuthorName(name) {
+  if (typeof name !== 'string') return 'Student';
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'Student';
+  if (words.length === 1) return words[0];
+  const lastInitial = Array.from(words.at(-1))[0].toUpperCase();
+  return `${words[0]} ${lastInitial}.`;
+}
+
 export default function discussionsRouter(db) {
   const router = Router();
   const posts = db.collection('roomUpdates');
@@ -26,8 +38,8 @@ export default function discussionsRouter(db) {
   const isModerator = req => moderators.has(req.user?.email?.toLowerCase());
   const id = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value) ? new ObjectId(value) : null;
   const wrap = fn => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
-  // Public reading; a supplied token is verified before returning personalized like/owner flags.
-  router.use((req, res, next) => req.headers.authorization ? requireAuth(req, res, next) : next());
+  // Public reading; a valid token adds like/owner flags, a bad or expired one is ignored.
+  router.use(optionalAuth);
   router.get('/moderation', requireAuth, wrap(async (req, res) => {
     if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
     const items = await reports.aggregate([
@@ -47,7 +59,9 @@ export default function discussionsRouter(db) {
   router.get('/room/:roomId', wrap(async (req, res) => {
     const { sort = 'recent', period = 'today', offset = '0' } = req.query;
     if (!['recent', 'likes'].includes(sort) || !['today', 'week', 'all'].includes(period) || !/^\d+$/.test(String(offset)) || Number(offset) > 10000) return res.status(400).json({ error: 'Invalid discussion filters.' });
-    const match = { roomId: req.params.roomId, deletedAt: null };
+    // Trim once so a padded ID matches what the availability engine validated.
+    const roomId = req.params.roomId.trim();
+    const match = { roomId, deletedAt: null };
     if (period === 'week') match.createdAt = { $gte: new Date(Date.now() - 7 * 86400000) };
     if (period === 'today') match.$expr = { $eq: [
       { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: 'America/New_York' } },
@@ -61,19 +75,38 @@ export default function discussionsRouter(db) {
       { $skip: Number(offset) }, { $limit: 21 },
       { $project: { roomId: 1, authorName: 1, text: 1, category: 1, createdAt: 1, editedAt: 1, relevantUntil: 1, likeCount: 1, liked: 1, isOwner: 1 } },
     ]).toArray();
-    res.json({ items: items.slice(0, 20), hasMore: items.length > 20, isModerator: isModerator(req), reportingEnabled: moderators.size > 0 });
+    const page = items.slice(0, 20).map(item => ({
+      ...item,
+      authorName: publicAuthorName(item.authorName),
+    }));
+    res.json({
+      items: page,
+      hasMore: items.length > 20,
+      isModerator: isModerator(req),
+      reportingEnabled: moderators.size > 0,
+    });
   }));
   router.use(requireAuth);
   router.use(rateLimit({ windowMs: 60000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: req => req.user.userId, message: { error: 'Too many actions. Please wait a minute.' } }));
   router.post('/room/:roomId', rateLimit({ windowMs: 60000, limit: 3, keyGenerator: req => req.user.userId, message: { error: 'Please wait a minute before posting again.' } }), wrap(async (req, res) => {
+    // Trim once so the stored ID is the same one that was validated.
+    const roomId = req.params.roomId.trim();
     let content;
     try {
-      engine.getRoomSchedule({ roomId: req.params.roomId, day: 'Monday', time: '00:00' });
+      engine.getRoomSchedule({ roomId, day: 'Monday', time: '00:00' });
       content = validatePost(req.body);
     } catch (e) { return res.status(400).json({ error: e.message }); }
     const user = await db.collection('users').findOne({ _id: id(req.user.userId) });
     if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
-    const result = await posts.insertOne({ ...content, roomId: req.params.roomId, authorId: req.user.userId, authorName: user.name, createdAt: new Date(), editedAt: null, deletedAt: null });
+    const result = await posts.insertOne({
+      ...content,
+      roomId,
+      authorId: req.user.userId,
+      authorName: user.name,
+      createdAt: new Date(),
+      editedAt: null,
+      deletedAt: null,
+    });
     res.status(201).json({ id: result.insertedId });
   }));
   // Every mutation resolves the post first, and never trusts an author supplied by the browser.

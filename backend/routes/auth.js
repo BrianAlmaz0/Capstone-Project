@@ -25,9 +25,13 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
 const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
 const RESEND_COOLDOWN_MS = 60 * 1000; // at most one new code per minute
 
-function createToken(user) {
+// Kept short on purpose: requests are not checked against the database, so a deleted account's
+// token keeps working until it expires. One day limits how long that can last.
+export const TOKEN_LIFETIME = '1d';
+
+export function createToken(user) {
   return jwt.sign({ userId: user._id.toString(), email: user.email }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
+    expiresIn: TOKEN_LIFETIME,
   });
 }
 

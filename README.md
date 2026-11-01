@@ -201,6 +201,7 @@ It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The f
 `backend/` is a Node.js API (Express 5) that stores its data in MongoDB Atlas.
 
 - **Accounts.** Students sign up with a CUNY email (`@hunter.cuny.edu`, `@myhunter.cuny.edu` or `@login.cuny.edu`) and get a 6-digit code to verify it. After verifying, they log in and get a token, which they send with requests that need a login.
+  - **Tokens last 1 day.** Requests aren't checked against the database, so the short lifetime also limits how long a deleted account's token keeps working.
   - **The password is set when the email is verified**, not kept from signup. Anyone can sign up with any CUNY address, but only the inbox owner gets the code, so only they choose the password the account keeps. Otherwise someone could sign up with a classmate's email first and log in once the classmate verified it.
   - **The email must be one plain address.** Only letters, digits and `. _ % + -` may come before the `@`. A looser check let `me@gmail.com, x@myhunter.cuny.edu` through, and the mailer sent the code to both addresses.
   - **The auth routes are rate limited** (`backend/middleware/rateLimit.js`). Limits are counted per email (tight) and per IP (loose, because students on campus Wi-Fi can share one IP). A blocked request gets a `429` with `{ error: "Too many attempts. Try again in …" }`.
@@ -213,6 +214,10 @@ It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The f
     | `resend-code` | 10 per day | 30 per hour |
 
     The counts are kept in memory, so restarting the server resets them.
+  - **Deleting an account deletes everything the student created:** their room updates (and the likes and reports on them), the likes and reports they made, their study plans and their check-in. The account itself goes last, so if a step fails the student can simply try again.
+- **Room updates, study plans and check-ins** have their own limits, counted per student. Plans and check-ins allow 20 changes a minute each, and a student can have at most 10 upcoming plans, so one account can't inflate a room's "students planning to be here" count. Room updates allow 3 posts and 30 other actions a minute.
+  - **Room updates show "Maria G.", not full names.** Anyone can read them, and they often say where a student is right now. The full name stays in the database; only what the API sends is shortened.
+- **Errors always come back as JSON** (`backend/middleware/errorHandler.js`), e.g. `{ "error": "Something went wrong. Please try again." }`. The details only go to the server log. Malformed JSON in a request gets a `400`.
 - **Rooms.** The 218 rooms where Hunter classes meet. They're read-only: the API only lets you look them up.
 - **Sections.** The 846 class sections for Fall 2026, with the room, days and times each one meets. They'll be used to tell whether a room is busy. There's no API for them yet.
 
@@ -233,7 +238,7 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `GET /api/rooms` | List rooms; filter with `?building=` and `?floor=` | No |
 | `GET /api/rooms/:id` | Get one room, e.g. `/api/rooms/west-bldg-w503` | No |
 
-Routes that need a login expect the header `Authorization: Bearer <token>`.
+Routes that need a login expect the header `Authorization: Bearer <token>`. Public routes that show a little more to logged-in students (reading room updates) accept it too, but there an expired or invalid token is ignored instead of refused (`backend/middleware/optionalAuth.js`).
 
 ### Setup
 
@@ -332,7 +337,7 @@ npm run preview      # serves the built site locally
 
 - **The proxy.** In development, Vite forwards every request that starts with `/api` to `http://localhost:3001` (`frontend/vite.config.ts`). The browser only ever sees one address, so the backend needs no CORS settings yet.
 - **API calls** are in `src/api/auth.ts`: `signup`, `verifyEmail`, `resendCode`, `login` and `getMe`. A reply that isn't OK throws an `ApiError` whose message is the backend's `{ error }` text.
-- **Staying logged in.** `src/state/auth.tsx` keeps the logged-in student. The login token is saved in `localStorage` under `auth_token`. After a refresh, the app asks `GET /api/auth/me` who the token belongs to; an expired token is thrown away, and so is one for a deleted account. Logging out just forgets the token.
+- **Staying logged in.** `src/state/auth.tsx` keeps the logged-in student. The login token is saved in `localStorage` under `auth_token`. After a refresh, the app asks `GET /api/auth/me` who the token belongs to; an expired token (they last 1 day) is thrown away, and so is one for a deleted account. Logging out just forgets the token.
 - **The student flow:**
   - **Sign up:** name, email and password → `/verify-email`. If the email is already registered, the page offers **Log in** or **verify your email**. If the account was created but the email couldn't be sent, the verify page says so and **Resend code** is available.
   - **Verify:** the right code logs the student in and opens `/spaces`. The code is sent with the password, which the backend saves at this step. Coming from Sign up or Log in, the page reuses the password just typed: it's held in memory (`pendingPassword` in `src/state/auth.tsx`), never in storage. After a refresh, or from the **verify your email** link, it asks the student to choose one. The email is also kept in `sessionStorage`, so refreshing the page doesn't lose it. A new code can be requested once a minute, the same limit the backend enforces.
@@ -359,6 +364,7 @@ Each part has its own tests. Run them inside that part's folder after `npm insta
 | Part | Command | What it checks | Also needs |
 |---|---|---|---|
 | Backend | `cd backend && npm test` | The whole account flow and both seed scripts, against a real server and the real database | `backend/.env`, Python 3 |
+| Backend unit tests | `cd backend && node --test tests/*.test.js` | Check-ins, study plans, room updates, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
 | Web scraper | `cd web-scraper && npm test` | Reading CUNY's results pages, and the availability engine's rules (times, filters, error codes, the current dataset) | Nothing else: no browser or network |
 | Frontend | `cd frontend && npm test` | Form validation, search rules, room cards, result messages, the student workflow, and the sign up, verification and login screens against a fake backend (Vitest and React Testing Library) | Nothing else: it doesn't need the real backend |
 
@@ -388,7 +394,7 @@ The tests use the real database in `.env`. They create one throwaway account (`h
 - **The backend can't answer "which rooms are free?" yet.** The scraper's [availability engine](#availability-engine) was built for this, but no backend route uses it.
 - **Nothing requires a login yet.** Logging in only changes the header. Anyone can still use the search pages.
 - **Deployment isn't set up.** The `/api` proxy only exists while `npm run dev` is running. A built site needs either a host that forwards `/api` to the backend, or an API address setting in the frontend plus CORS on the backend.
-- **Favorites and check-ins don't exist in the backend yet.** The frontend keeps favorites only until the page is refreshed.
+- **Favorites don't exist in the backend yet.** The frontend keeps favorites only until the page is refreshed.
 - **The data runs out on 2026-12-21,** when every Fall 2026 section ends. After that, every room will look free until the next term is scraped.
 
 ---

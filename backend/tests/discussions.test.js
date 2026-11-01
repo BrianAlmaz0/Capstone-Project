@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
-import discussionsRouter, { validatePost } from '../routes/discussions.js';
+import discussionsRouter, { validatePost, publicAuthorName } from '../routes/discussions.js';
+import requireAuth from '../middleware/requireAuth.js';
 
 test('posts require a recognized category and 1–500 non-whitespace characters', () => {
   for (const body of [null, {}, { category: 'other', text: 'hello' }, { category: 'locked', text: ' ' }, { category: 'general', text: 'a'.repeat(501) }]) assert.throws(() => validatePost(body));
@@ -62,4 +63,104 @@ test('report review is restricted to configured moderators', async () => {
     await layer.route.stack.at(-1).handle({ user: { email: 'moderator@myhunter.cuny.edu' } }, res, e => { throw e });
     assert.equal(accessed, true); assert.deepEqual(res.body, { items: [] });
   } finally { if (original === undefined) delete process.env.MODERATOR_EMAILS; else process.env.MODERATOR_EMAILS = original; }
+});
+
+// Fake db: the posts collection records the pipeline and inserted document.
+function makeRouter({ rows = [], user = { name: 'Maria Gonzalez' } } = {}) {
+  const seen = { pipeline: null, inserted: null };
+  const collections = {
+    roomUpdates: {
+      aggregate: pipeline => {
+        seen.pipeline = pipeline;
+        return { toArray: async () => rows };
+      },
+      insertOne: async doc => {
+        seen.inserted = doc;
+        return { insertedId: 'new-id' };
+      },
+    },
+    users: { findOne: async () => user },
+  };
+  const router = discussionsRouter({ collection: name => collections[name] || {} });
+  return { router, seen };
+}
+function findRoute(router, path, method) {
+  return router.stack.find(item => item.route?.path === path && item.route.methods[method]);
+}
+function fakeRes() {
+  return {
+    code: 200,
+    status(code) { this.code = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+}
+const rethrow = error => { throw error; };
+
+test('publicAuthorName shows first name and last initial only', () => {
+  assert.equal(publicAuthorName('Maria Gonzalez'), 'Maria G.');
+  assert.equal(publicAuthorName('  Maria   Gonzalez  '), 'Maria G.');
+  assert.equal(publicAuthorName('Ana de la Cruz'), 'Ana C.');
+  assert.equal(publicAuthorName('ana de la cruz'), 'ana C.');
+  assert.equal(publicAuthorName('Maria'), 'Maria');
+  assert.equal(publicAuthorName('  Maria '), 'Maria');
+  for (const bad of ['', '   ', null, undefined, 42, {}]) {
+    assert.equal(publicAuthorName(bad), 'Student');
+  }
+});
+
+test('listing returns shortened author names, never full names', async () => {
+  const rows = [
+    { _id: 1, authorName: 'Maria Gonzalez', text: 'hi' },
+    { _id: 2, authorName: 'Ana de la Cruz', text: 'yo' },
+    { _id: 3, text: 'no name stored' },
+  ];
+  const { router } = makeRouter({ rows });
+  const res = fakeRes();
+  const req = { params: { roomId: 'room' }, query: {} };
+  await findRoute(router, '/room/:roomId', 'get').route.stack[0].handle(req, res, rethrow);
+  assert.deepEqual(res.body.items.map(i => i.authorName), ['Maria G.', 'Ana C.', 'Student']);
+  assert.ok(!JSON.stringify(res.body).includes('Gonzalez'));
+});
+
+test('an expired or invalid token does not block the public list', () => {
+  const { router } = makeRouter();
+  // The first layer runs before every route, so it must never reject a bad token.
+  const first = router.stack[0];
+  const headers = [{ authorization: 'Bearer expired.or.invalid' }, { authorization: 'Bearer' }, {}];
+  for (const header of headers) {
+    const req = { headers: header };
+    const res = fakeRes();
+    let nextCalled = false;
+    first.handle(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(res.body, undefined);
+    assert.equal(req.user, undefined);
+  }
+});
+
+test('moderation routes and writes still require a login', () => {
+  const { router } = makeRouter();
+  for (const [path, method] of [['/moderation', 'get'], ['/moderation/:reportId', 'patch']]) {
+    assert.equal(findRoute(router, path, method).route.stack[0].handle, requireAuth);
+  }
+  assert.ok(router.stack.some(layer => layer.handle === requireAuth));
+});
+
+test('a padded roomId is trimmed when listing and when posting', async () => {
+  const { router, seen } = makeRouter();
+  const padded = '  baker-btb330 ';
+  const list = findRoute(router, '/room/:roomId', 'get').route.stack[0];
+  await list.handle({ params: { roomId: padded }, query: {} }, fakeRes(), rethrow);
+  assert.equal(seen.pipeline[0].$match.roomId, 'baker-btb330');
+
+  const post = findRoute(router, '/room/:roomId', 'post').route.stack.at(-1);
+  const req = {
+    params: { roomId: padded },
+    user: { userId: 'a'.repeat(24) },
+    body: { category: 'general', text: 'Hello' },
+  };
+  const res = fakeRes();
+  await post.handle(req, res, rethrow);
+  assert.equal(res.code, 201);
+  assert.equal(seen.inserted.roomId, 'baker-btb330');
 });

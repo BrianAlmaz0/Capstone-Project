@@ -8,6 +8,7 @@ import requireAuth from './middleware/requireAuth.js';
 import checkinsRouter from './routes/checkins.js';
 import discussionsRouter from './routes/discussions.js';
 import plannedSessionsRouter from './routes/planned-sessions.js';
+import errorHandler from './middleware/errorHandler.js';
 import { checkEmailConfig } from './services/email.js';
 
 const app = express();
@@ -65,6 +66,9 @@ async function start() {
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
+
+  // Turns any error from the routes above into JSON. Must stay last.
+  app.use(errorHandler);
 
   app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
