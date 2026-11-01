@@ -1,0 +1,118 @@
+import { Router } from 'express';
+import { ObjectId } from 'mongodb';
+import { rateLimit } from 'express-rate-limit';
+import requireAuth from '../middleware/requireAuth.js';
+import { engine } from './availability.js';
+
+export function validatePost(body, now = new Date()) {
+  const { category, text, relevantUntil = null } = body || {};
+  if (!['locked', 'event', 'tutoring', 'general'].includes(category)) throw new Error('Choose a valid category.');
+  if (typeof text !== 'string' || !text.trim() || text.trim().length > 500) throw new Error('Write an update between 1 and 500 characters.');
+  let end = null;
+  if (relevantUntil !== null && relevantUntil !== '') {
+    if (typeof relevantUntil !== 'string') throw new Error('Choose a valid end time.');
+    end = new Date(relevantUntil);
+    if (!Number.isFinite(end.getTime()) || end <= now) throw new Error('The end time must be in the future.');
+  }
+  return { category, text: text.trim(), relevantUntil: end };
+}
+
+export default function discussionsRouter(db) {
+  const router = Router();
+  const posts = db.collection('roomUpdates');
+  const likes = db.collection('roomUpdateLikes');
+  const reports = db.collection('roomUpdateReports');
+  const moderators = new Set((process.env.MODERATOR_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+  const isModerator = req => moderators.has(req.user?.email?.toLowerCase());
+  const id = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value) ? new ObjectId(value) : null;
+  const wrap = fn => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+  // Public reading; a supplied token is verified before returning personalized like/owner flags.
+  router.use((req, res, next) => req.headers.authorization ? requireAuth(req, res, next) : next());
+  router.get('/moderation', requireAuth, wrap(async (req, res) => {
+    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    const items = await reports.aggregate([
+      { $match: { resolvedAt: null } }, { $sort: { createdAt: -1 } }, { $limit: 100 },
+      { $lookup: { from: 'roomUpdates', localField: 'postId', foreignField: '_id', as: 'post' } },
+      { $project: { reason: 1, createdAt: 1, postId: 1, 'post.text': 1, 'post.roomId': 1, 'post.deletedAt': 1 } },
+    ]).toArray();
+    res.json({ items });
+  }));
+  router.patch('/moderation/:reportId', requireAuth, wrap(async (req, res) => {
+    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    const reportId = id(req.params.reportId);
+    if (!reportId) return res.status(400).json({ error: 'Invalid report.' });
+    await reports.updateOne({ _id: reportId }, { $set: { resolvedAt: new Date() } });
+    res.status(204).end();
+  }));
+  router.get('/room/:roomId', wrap(async (req, res) => {
+    const { sort = 'recent', period = 'today', offset = '0' } = req.query;
+    if (!['recent', 'likes'].includes(sort) || !['today', 'week', 'all'].includes(period) || !/^\d+$/.test(String(offset)) || Number(offset) > 10000) return res.status(400).json({ error: 'Invalid discussion filters.' });
+    const match = { roomId: req.params.roomId, deletedAt: null };
+    if (period === 'week') match.createdAt = { $gte: new Date(Date.now() - 7 * 86400000) };
+    if (period === 'today') match.$expr = { $eq: [
+      { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: 'America/New_York' } },
+      { $dateToString: { date: '$$NOW', format: '%Y-%m-%d', timezone: 'America/New_York' } },
+    ] };
+    const items = await posts.aggregate([
+      { $match: match },
+      { $lookup: { from: 'roomUpdateLikes', localField: '_id', foreignField: 'postId', as: 'likes' } },
+      { $addFields: { likeCount: { $size: '$likes' }, liked: { $in: [req.user?.userId || '', '$likes.userId'] }, isOwner: { $eq: ['$authorId', req.user?.userId || ''] } } },
+      { $sort: sort === 'likes' ? { likeCount: -1, createdAt: -1, _id: -1 } : { createdAt: -1, _id: -1 } },
+      { $skip: Number(offset) }, { $limit: 21 },
+      { $project: { roomId: 1, authorName: 1, text: 1, category: 1, createdAt: 1, editedAt: 1, relevantUntil: 1, likeCount: 1, liked: 1, isOwner: 1 } },
+    ]).toArray();
+    res.json({ items: items.slice(0, 20), hasMore: items.length > 20, isModerator: isModerator(req), reportingEnabled: moderators.size > 0 });
+  }));
+  router.use(requireAuth);
+  router.use(rateLimit({ windowMs: 60000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: req => req.user.userId, message: { error: 'Too many actions. Please wait a minute.' } }));
+  router.post('/room/:roomId', rateLimit({ windowMs: 60000, limit: 3, keyGenerator: req => req.user.userId, message: { error: 'Please wait a minute before posting again.' } }), wrap(async (req, res) => {
+    let content;
+    try {
+      engine.getRoomSchedule({ roomId: req.params.roomId, day: 'Monday', time: '00:00' });
+      content = validatePost(req.body);
+    } catch (e) { return res.status(400).json({ error: e.message }); }
+    const user = await db.collection('users').findOne({ _id: id(req.user.userId) });
+    if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
+    const result = await posts.insertOne({ ...content, roomId: req.params.roomId, authorId: req.user.userId, authorName: user.name, createdAt: new Date(), editedAt: null, deletedAt: null });
+    res.status(201).json({ id: result.insertedId });
+  }));
+  // Every mutation resolves the post first, and never trusts an author supplied by the browser.
+  router.param('postId', async (req, res, next, value) => {
+    try {
+      const postId = id(value);
+      const post = postId && await posts.findOne({ _id: postId, deletedAt: null });
+      if (!post) return res.status(404).json({ error: 'Update not found.' });
+      req.post = post; next();
+    } catch (e) { next(e); }
+  });
+  router.patch('/post/:postId', wrap(async (req, res) => {
+    if (req.post.authorId !== req.user.userId) return res.status(403).json({ error: 'You can only edit your own updates.' });
+    let content;
+    try { content = validatePost(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
+    await posts.updateOne({ _id: req.post._id, deletedAt: null }, { $set: { ...content, editedAt: new Date() } });
+    res.status(204).end();
+  }));
+  router.delete('/post/:postId', wrap(async (req, res) => {
+    if (req.post.authorId !== req.user.userId && !isModerator(req)) return res.status(403).json({ error: 'You can only delete your own updates.' });
+    await posts.updateOne({ _id: req.post._id }, { $set: { deletedAt: new Date() } });
+    res.status(204).end();
+  }));
+  router.put('/post/:postId/like', wrap(async (req, res) => {
+    try { await likes.updateOne({ postId: req.post._id, userId: req.user.userId }, { $setOnInsert: { createdAt: new Date() } }, { upsert: true }); }
+    catch (e) { if (e.code !== 11000) throw e; }
+    res.status(204).end();
+  }));
+  router.delete('/post/:postId/like', wrap(async (req, res) => {
+    await likes.deleteOne({ postId: req.post._id, userId: req.user.userId }); res.status(204).end();
+  }));
+  router.post('/post/:postId/report', wrap(async (req, res) => {
+    if (!moderators.size) return res.status(503).json({ error: 'Report review is not configured yet.' });
+    const reason = req.body?.reason;
+    if (typeof reason !== 'string' || !reason.trim() || reason.length > 300) return res.status(400).json({ error: 'Provide a reason up to 300 characters.' });
+    try { await reports.updateOne({ postId: req.post._id, userId: req.user.userId }, { $setOnInsert: { reason: reason.trim(), createdAt: new Date(), resolvedAt: null } }, { upsert: true }); }
+    catch (e) { if (e.code !== 11000) throw e; }
+    res.status(204).end();
+  }));
+  router.use((error, _req, res, _next) => { console.error('Room updates request failed:', error.name); res.status(500).json({ error: 'Room updates are temporarily unavailable. Please retry.' }); });
+  return router;
+}

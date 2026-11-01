@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import type { RoomResult } from '../types/room'
 import RoomCheckin from '../components/RoomCheckin'
+import RoomDiscussion from '../components/RoomDiscussion'
 import AppLayout from '../components/AppLayout'
 import AvailabilitySummary, {
   availabilityStatusClass,
@@ -49,7 +50,7 @@ function RoomDetailsPage() {
         </Link>
 
         {room ? (
-          <article className="room-details__card">
+          <div className="room-details__columns"><article className="room-details__card">
             <header className="room-details__header">
               <div>
                 <p className="room-card__building">{room.building}</p>
@@ -99,7 +100,7 @@ function RoomDetailsPage() {
             >
               {isFavorite(room.id) ? 'Saved' : 'Save'}
             </button>
-          </article>
+          </article><RoomDiscussion key={room.id} roomId={room.id} /></div>
         ) : (
           <div className="room-results__empty" role="status">
             <h1>This room is unavailable.</h1>

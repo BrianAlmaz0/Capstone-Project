@@ -796,3 +796,28 @@
   .active-checkin__controls { margin-top: .6rem; padding-top: .6rem; gap: .5rem; }
   .active-checkin__controls p { font-size: .75rem; }
 }
+.room-details__columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.room-card__updates { display: inline-block; margin: .75rem 0; color: #235941; font-weight: 600; }
+.room-discussion { padding: 1.5rem; border: 1px solid #d5dfd7; border-radius: 16px; background: #fffdf8; min-width: 0; scroll-margin-top: 1rem; }
+.room-discussion h2, .room-discussion h3 { margin-top: 0; }
+.room-discussion__intro, .room-discussion small { color: #53665b; }
+.room-discussion label { display: grid; gap: .3rem; font-weight: 600; }
+.room-discussion select, .room-discussion textarea { font: inherit; padding: .6rem; border: 1px solid #bacbbf; border-radius: 8px; background: white; color: #203d2b; width: 100%; box-sizing: border-box; }
+.room-discussion textarea { resize: vertical; min-height: 4.5rem; }
+.room-discussion button { font: inherit; padding: .5rem .8rem; border: 1px solid #b7cabb; border-radius: 8px; background: #edf4ee; color: #244e33; cursor: pointer; }
+.room-discussion button:disabled { opacity: .55; cursor: not-allowed; }
+.room-discussion button[aria-pressed='true'] { background: #d5e9d9; color: #8c2538; }
+.room-discussion__form { display: grid; gap: .65rem; padding: 1rem; background: #f2f5ef; border-radius: 10px; margin: 1rem 0; }
+.room-discussion__actions, .room-discussion__filters, .room-discussion__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.room-discussion__filters { margin: 1.25rem 0 .5rem; align-items: end; }
+.room-discussion__filters label { flex: 1; min-width: 7rem; }
+.room-discussion__post, .room-discussion__moderation article { padding: 1.1rem 0; border-bottom: 1px solid #dce4dc; }
+.room-discussion__meta { font-size: .8rem; }
+.room-discussion__message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.room-discussion__tag { text-transform: uppercase; font-size: .7rem; font-weight: 700; background: #e6ede6; padding: .25rem .4rem; border-radius: 4px; }
+.room-discussion__tag--locked { background: #f8dfdb; color: #8b2d22; }
+.room-discussion__tag--event { background: #eee4fa; color: #5e3584; }
+.room-discussion__tag--tutoring { background: #fff0c5; color: #745400; }
+.room-discussion [role='alert'] { color: #942f27; }
+.room-discussion__moderation { margin-top: 1.5rem; }
+@media (max-width: 850px) { .room-details__columns { grid-template-columns: minmax(0, 1fr); } }

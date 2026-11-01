@@ -46,6 +46,7 @@ function RoomCard({ room, availabilityDisplay }: RoomCardProps) {
         <CheckinCount roomId={room.id} />
         {showSchedule && <RoomSchedule room={room} />}
       </Link>
+      <Link className="room-card__updates" to={`/spaces/rooms/${room.id}#room-updates`}>Room updates</Link>
       <button
         className="room-card__favorite"
         type="button"

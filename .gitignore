@@ -1,6 +1,9 @@
 node_modules/
 dist/
 docs/
+!/docs/
+/docs/*
+!/docs/room-updates.md
 .env
 users.db
 /*.md
