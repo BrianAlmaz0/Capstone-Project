@@ -1,36 +1,48 @@
 import { Link, useParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
+import { getRoom } from '../api/rooms'
 import type { RoomResult } from '../types/room'
 import RoomCheckin from '../components/RoomCheckin'
 import RoomDiscussion from '../components/RoomDiscussion'
 import AppLayout from '../components/AppLayout'
-import AvailabilitySummary, {
-  availabilityStatusClass,
-  availabilityStatusLabel,
-  availabilityToneClass,
-} from '../components/AvailabilitySummary'
+import AvailabilitySummary from '../components/AvailabilitySummary'
 import RoomSchedule from '../components/RoomSchedule'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import { toAvailabilityDisplay } from '../utils/availabilityDisplay'
+import {
+  availabilityStatusClass,
+  availabilityStatusLabel,
+  availabilityToneClass,
+} from '../utils/availabilityStatus'
 
 function RoomDetailsPage() {
   const { roomId } = useParams()
   const { search, roomsById, availabilityByRoomId, isFavorite, toggleFavorite } =
     useStudentWorkflow()
   const [loadedRoom, setLoadedRoom] = useState<RoomResult | null>(null)
+  const [missingRoomId, setMissingRoomId] = useState<string | null>(null)
   useEffect(() => {
+    if (!roomId || roomsById[roomId]) return
     let live = true
-    setLoadedRoom(null)
-    if (roomId && !roomsById[roomId]) {
-      fetch(`/api/rooms/${encodeURIComponent(roomId)}`).then(async response => {
-        if (!response.ok) return
-        const data = await response.json()
-        if (live) setLoadedRoom({ id: data._id, roomName: data.room, building: data.building, floor: data.floor })
-      }).catch(() => {})
+    async function loadRoom(id: string) {
+      try {
+        const data = await getRoom(id)
+        if (!live) return
+        setLoadedRoom({
+          id: data._id,
+          roomName: data.room,
+          building: data.building,
+          floor: data.floor,
+        })
+      } catch {
+        if (live) setMissingRoomId(id)
+      }
     }
+    void loadRoom(roomId)
     return () => { live = false }
   }, [roomId, roomsById])
   const room = roomId ? roomsById[roomId] ?? (loadedRoom?.id === roomId ? loadedRoom : undefined) : undefined
+  const isLoading = Boolean(roomId) && !room && missingRoomId !== roomId
   const hasOptionalDetails = room?.capacity !== undefined || (room?.features?.length ?? 0) > 0
   const availabilityDisplay = toAvailabilityDisplay(
     search.submitted,
@@ -101,6 +113,8 @@ function RoomDetailsPage() {
               {isFavorite(room.id) ? 'Saved' : 'Save'}
             </button>
           </article><RoomDiscussion key={room.id} roomId={room.id} /></div>
+        ) : isLoading ? (
+          <p className="room-results__empty" role="status">Loading room…</p>
         ) : (
           <div className="room-results__empty" role="status">
             <h1>This room is unavailable.</h1>

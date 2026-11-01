@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
@@ -7,7 +7,14 @@ import RoomCheckin, { ActiveCheckin } from './RoomCheckin'
 
 vi.mock('../state/auth', () => ({ useAuth: () => ({ user: { _id: 'student' }, token: 'token' }) }))
 
-function setup(count = 4, checkedIn = true, currentMaxMinutes = 60, futureMaxMinutes = 120) {
+type SetupExtras = { isClosed?: boolean; leaveError?: string }
+function setup(
+  count = 4,
+  checkedIn = true,
+  currentMaxMinutes = 60,
+  futureMaxMinutes = 120,
+  extras: SetupExtras = {},
+) {
   let mine: null | { roomId: string; endsAt: string } = checkedIn ? { roomId: 'room', endsAt: new Date(Date.now() + 3600000).toISOString() } : null
   let plans: Array<{ id: string; roomId: string; startsAt: string; endsAt: string }> = []
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
@@ -18,9 +25,17 @@ function setup(count = 4, checkedIn = true, currentMaxMinutes = 60, futureMaxMin
     else if (url.startsWith('/api/plans/window/')) result = { startsAt: '2026-11-02T12:00:00.000Z', maxMinutes: futureMaxMinutes, nextClass: null }
     else if (url.startsWith('/api/plans/room/')) result = { count: 2 }
     else if (url.endsWith('/counts')) result = { room: count }
-    else if (url.includes('/window/')) result = { maxMinutes: currentMaxMinutes, nextClass: { startTime: '15:00' } }
+    else if (url.includes('/window/')) {
+      result = {
+        maxMinutes: currentMaxMinutes,
+        nextClass: { startTime: '15:00' },
+        isClosed: extras.isClosed ?? false,
+      }
+    }
     else if (options?.method === 'PUT') {
       mine = { roomId: 'room', endsAt: new Date(Date.now() + 1800000).toISOString() }; count++; result = mine
+    } else if (options?.method === 'DELETE' && extras.leaveError) {
+      return new Response(JSON.stringify({ error: extras.leaveError }), { status: 429 })
     } else if (options?.method === 'DELETE') { mine = null; count--; return new Response(null, { status: 204 }) }
     else result = mine
     return new Response(JSON.stringify(result), { status: 200 })
@@ -86,10 +101,84 @@ describe('room check-ins', () => {
     expect(screen.getByRole('button', { name: 'Confirm added time' })).toBeInTheDocument()
   })
   it('adds to the remaining time from the bottom bar', async () => {
-    const fetcher = setup()
+    const fetcher = setup(4, true, 180)
     await screen.findByRole('timer')
     await userEvent.click(screen.getByRole('button', { name: 'Add time' }))
+    await screen.findByText(/You can add up to/)
     await userEvent.click(screen.getByRole('button', { name: 'Confirm added time' }))
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/checkins/mine', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ roomId: 'room', durationMinutes: 75 }) })))
+  })
+  it('never sets a planned duration below 15 minutes and blocks saving', async () => {
+    setup(0, false, 60, 10)
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+    const message = 'Less than 15 minutes are free at this time. Choose another time.'
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Planned duration in minutes' })).toHaveValue(30)
+    expect(screen.getByRole('button', { name: 'Save later check-in' })).toBeDisabled()
+  })
+  it('tells the student how many minutes can be added', async () => {
+    setup(4, true, 75)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add time' }))
+    expect(await screen.findByText(/You can add up to 15 more minutes/)).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Add minutes' })).toHaveAttribute('max', '15')
+  })
+  it('disables adding time when the room cannot be extended', async () => {
+    setup(4, true, 60)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add time' }))
+    expect(await screen.findByText(/can’t be extended/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm added time' })).toBeDisabled()
+  })
+  it('shows the real error when checking out fails', async () => {
+    setup(4, true, 60, 120, { leaveError: 'Too many requests. Please wait a minute.' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Check out' }))
+    expect(await screen.findByText('Too many requests. Please wait a minute.')).toBeInTheDocument()
+  })
+  it('explains the opening hours and disables check in now when closed', async () => {
+    setup(0, false, 0, 120, { isClosed: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    expect(screen.getByRole('button', { name: /Check in now.*Add yourself/ })).toBeDisabled()
+    const message = 'Check-ins are available from 7:00 AM to 11:00 PM.'
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.queryByText(/class is in progress/)).not.toBeInTheDocument()
+  })
+  it('mentions 11:00 PM instead of midnight', async () => {
+    setup(0, false)
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    await userEvent.click(screen.getByRole('button', { name: /Check in now.*Add yourself/ }))
+    expect(await screen.findByText(/before the next class or 11:00 PM/)).toBeInTheDocument()
+  })
+  it('recomputes the day list when the dialog opens', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T15:00:00Z') })
+    setup(0, false)
+    vi.setSystemTime(new Date('2026-11-03T15:00:00Z'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+    const days = within(screen.getByRole('group', { name: 'Choose a day' })).getAllByRole('button')
+    expect(days[0]).toHaveTextContent('Nov 3')
+    vi.useRealTimers()
+  })
+  it('does not refetch the later-time window when the current window refreshes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const fetcher = setup(0, false)
+      await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+      await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+      await screen.findByText('2 students are planning to be here')
+      const callsTo = (prefix: string) => fetcher.mock.calls
+        .filter(([url]) => url.startsWith(prefix))
+        .length
+      const planWindowsBefore = callsTo('/api/plans/window/')
+      const currentWindowsBefore = callsTo('/api/checkins/window/')
+      await vi.advanceTimersByTimeAsync(15_000)
+      await waitFor(() => {
+        expect(callsTo('/api/checkins/window/')).toBeGreaterThan(currentWindowsBefore)
+      })
+      // Let React apply the refreshed window and run any effects that depend on it.
+      await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+      expect(callsTo('/api/plans/window/')).toBe(planWindowsBefore)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

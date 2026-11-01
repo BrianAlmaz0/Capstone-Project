@@ -4,6 +4,7 @@ import {
   AvailabilityError,
   createAvailabilityEngine,
 } from '../../web-scraper/lib/availability-engine.js';
+import { CLOSE_MINUTES, OPEN_MINUTES, minutesFromTime } from '../services/new-york-time.js';
 
 const DATA_DIRECTORY = new URL('../../web-scraper/data/', import.meta.url);
 const DAYS = [
@@ -32,8 +33,8 @@ export function validateSearchHours(time) {
   if (!/^\d{2}:\d{2}$/.test(String(time))) return;
   const [hours, minutes] = String(time).split(':').map(Number);
   if (hours > 23 || minutes > 59) return;
-  const totalMinutes = hours * 60 + minutes;
-  if (totalMinutes < 7 * 60 || totalMinutes >= 23 * 60) {
+  const totalMinutes = minutesFromTime(String(time));
+  if (totalMinutes < OPEN_MINUTES || totalMinutes >= CLOSE_MINUTES) {
     throw new AvailabilityError('OUTSIDE_SEARCH_HOURS', 'time must be from 07:00 through 22:59');
   }
 }

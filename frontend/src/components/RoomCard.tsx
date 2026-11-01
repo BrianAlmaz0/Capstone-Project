@@ -3,11 +3,12 @@ import { CheckinCount } from '../state/checkins'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { AvailabilityDisplay } from '../types/availability'
 import type { RoomResult } from '../types/room'
-import AvailabilitySummary, {
+import {
   availabilityStatusClass,
   availabilityStatusLabel,
   availabilityToneClass,
-} from './AvailabilitySummary'
+} from '../utils/availabilityStatus'
+import AvailabilitySummary from './AvailabilitySummary'
 import RoomSchedule from './RoomSchedule'
 
 type RoomCardProps = {

@@ -6,8 +6,10 @@ docs/
 !/docs/room-updates.md
 .env
 users.db
-/*.md
-!/LANDING_PAGE_INTEGRATION.md
+# Local notes at the repo root. New Markdown files are tracked unless listed here.
+/DATA_MODEL.md
+/PROJECT_OVERVIEW.md
+/previous_session.md
 test_data/
 .DS_Store
 

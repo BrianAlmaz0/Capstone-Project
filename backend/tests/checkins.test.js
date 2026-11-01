@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkinWindow, validateDuration } from '../services/checkins.js';
 import { engine } from '../routes/availability.js';
@@ -16,10 +16,31 @@ test('occupied rooms cannot be checked into and free rooms cap at three hours', 
   assert.equal(checkinWindow({ getRoomSchedule: () => ({ isOccupied: true, classes: [] }) }, 'room').maxMinutes, 0);
   assert.equal(checkinWindow({ getRoomSchedule: () => ({ isOccupied: false, classes: [] }) }, 'room', new Date('2026-10-13T14:00:00Z')).maxMinutes, 180);
 });
-test('check-ins stop at New York midnight, including winter time', () => {
+test('check-ins stop at 11 PM New York time, including winter time', () => {
   const fake = { getRoomSchedule: () => ({ isOccupied: false, classes: [] }) };
-  assert.equal(checkinWindow(fake, 'room', new Date('2026-10-14T03:30:00Z')).maxMinutes, 30);
-  assert.equal(checkinWindow(fake, 'room', new Date('2026-12-14T04:30:00Z')).maxMinutes, 30);
+  assert.equal(checkinWindow(fake, 'room', new Date('2026-10-14T02:30:00Z')).maxMinutes, 30);
+  assert.equal(checkinWindow(fake, 'room', new Date('2026-12-14T03:30:00Z')).maxMinutes, 30);
+});
+test('check-ins are closed before 7:00 AM and from 11:00 PM', () => {
+  const fake = { getRoomSchedule: () => ({ isOccupied: false, classes: [] }) };
+  for (const iso of ['2026-10-14T10:59:00Z', '2026-10-14T03:00:00Z']) {
+    const window = checkinWindow(fake, 'room', new Date(iso));
+    assert.equal(window.isClosed, true);
+    assert.equal(window.maxMinutes, 0);
+  }
+  assert.equal(checkinWindow(fake, 'room', new Date('2026-10-14T11:00:00Z')).isClosed, false);
+});
+test('PUT /mine answers 409 CLOSED outside opening hours', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-14T08:00:00Z') });
+  try {
+    const call = checkinsHarness(async () => assert.fail('must not write'));
+    const response = await call('put', '/mine', { roomId: 'west-bldg-w503', durationMinutes: 30 });
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.body.code, 'CLOSED');
+    assert.equal(response.body.error, 'Check-ins are available from 7:00 AM to 11:00 PM.');
+  } finally {
+    mock.timers.reset();
+  }
 });
 test('duration rejects malformed, fractional, zero and excessive input', () => {
   for (const value of [undefined, null, '30', -1, 0, 1.5, 61]) assert.throws(() => validateDuration(value, 60));

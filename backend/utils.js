@@ -9,3 +9,9 @@ export function toObjectId(id) {
 export function normalizeEmail(email) {
   return email.trim().toLowerCase();
 }
+
+// Returns the trimmed room ID, or null when it is not a non-empty string
+export function cleanRoomId(value) {
+  if (typeof value !== 'string') return null;
+  return value.trim() || null;
+}

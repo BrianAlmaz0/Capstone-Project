@@ -1,42 +1,191 @@
 :root {
-  --color-brand: #5F259F; --color-accent: #5F259F; --color-accent-hover: #461b76;
-  --color-gold: #FFC72A; --color-text: #242127; --color-text-muted: #625e67;
-  --color-page: #f5f4f2; --color-surface: #ffffff; --color-soft: #efedf2;
-  --color-border: #d2ced7; --color-focus: #5F259F;
-  --color-success: #21613b; --color-success-bg: #edf5ef;
-  --color-error: #982b35; --color-error-bg: #fbeef0;
-  --color-warning: #755411; --color-warning-bg: #fff6df;
-  --color-overlay: #24212799; --font-sans: Arial, Helvetica, sans-serif;
+  --color-brand: #5F259F;
+  --color-accent: #5F259F;
+  --color-accent-hover: #461b76;
+  --color-gold: #FFC72A;
+  --color-text: #242127;
+  --color-text-muted: #625e67;
+  --color-page: #f5f4f2;
+  --color-surface: #ffffff;
+  --color-soft: #efedf2;
+  --color-border: #d2ced7;
+  --color-focus: #5F259F;
+  --color-success: #21613b;
+  --color-success-bg: #edf5ef;
+  --color-error: #982b35;
+  --color-error-bg: #fbeef0;
+  --color-warning: #755411;
+  --color-warning-bg: #fff6df;
+  --color-overlay: #24212799;
+  --font-sans: Arial, Helvetica, sans-serif;
   --text-display: clamp(2.75rem, 5.5vw, 5.5rem);
-  --text-title: clamp(2rem, 3.6vw, 3.5rem); --text-heading: clamp(1.4rem, 2.3vw, 2rem);
-  --text-body: 1rem; --text-meta: .875rem; --text-label: .75rem;
-  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem;
-  --space-6: 1.5rem; --space-8: 2rem; --space-12: 3rem; --space-16: 4rem;
-  --radius: 3px; --radius-pill: 999px; --shadow: 0 3px 12px #24212712;
-  --content-width: 78rem; --gutter: clamp(1rem, 4vw, 3rem);
+  --text-title: clamp(2rem, 3.6vw, 3.5rem);
+  --text-heading: clamp(1.4rem, 2.3vw, 2rem);
+  --text-body: 1rem;
+  --text-meta: .875rem;
+  --text-label: .75rem;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius: 3px;
+  --radius-pill: 999px;
+  --shadow: 0 3px 12px #24212712;
+  --content-width: 78rem;
+  --gutter: clamp(1rem, 4vw, 3rem);
 }
-*, *::before, *::after { box-sizing: border-box; }
-html { min-width: 320px; font-family: var(--font-sans); line-height: 1.5; text-size-adjust: 100%; }
-body { margin: 0; color: var(--color-text); background: var(--color-page); }
-button, input, textarea, select { font: inherit; }
-h1, h2, h3, h4 { line-height: 1.12; letter-spacing: -.025em; }
-a { color: var(--color-accent); text-underline-offset: .2em; }
-button, select { cursor: pointer; }
-button { min-height: 44px; border-radius: var(--radius); }
-input, select, textarea { max-width: 100%; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); }
-input, select { min-height: 48px; }
-button:disabled, input:disabled, select:disabled { opacity: .65; cursor: not-allowed; }
-:where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
-:where(input, textarea, select)[aria-invalid='true'] { border-color: var(--color-error); }
-:where(button, a):active { text-decoration-thickness: 2px; }
-.skip-link { position: fixed; top: 1rem; left: 1rem; z-index: 1000; background: var(--color-surface); padding: 1rem; color: var(--color-brand); clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-.skip-link:focus { clip-path: none; width: auto; height: auto; overflow: visible; }
-button:not(:disabled):active { filter: brightness(.92); }
-.service-wordmark { display: grid; gap: .15rem; color: inherit; text-decoration: none; }
-.service-wordmark strong { font-size: 1.5rem; line-height: 1.1; letter-spacing: -.04em; }
-.service-wordmark span { font-size: .875rem; font-weight: 400; letter-spacing: .02em; }
-.service-footer { border-top: 1px solid var(--color-border); padding: var(--space-8) var(--gutter); color: var(--color-text-muted); font-size: var(--text-meta); }
-.service-footer p { max-width: var(--content-width); margin: 0 auto; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-page);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.12;
+  letter-spacing: -.025em;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: .2em;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button {
+  min-height: 44px;
+  border-radius: var(--radius);
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+input,
+select {
+  min-height: 48px;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+:where(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+:where(button, a):active {
+  text-decoration-thickness: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1000;
+  background: var(--color-surface);
+  padding: 1rem;
+  color: var(--color-brand);
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+
+button:not(:disabled):active {
+  filter: brightness(.92);
+}
+
+.service-wordmark {
+  display: grid;
+  gap: .15rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.service-wordmark strong {
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+}
+
+.service-wordmark span {
+  font-size: .875rem;
+  font-weight: 400;
+  letter-spacing: .02em;
+}
+
+.service-footer {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-8) var(--gutter);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+}
+
+.service-footer p {
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

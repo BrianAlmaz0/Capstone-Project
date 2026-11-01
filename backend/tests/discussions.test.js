@@ -164,3 +164,82 @@ test('a padded roomId is trimmed when listing and when posting', async () => {
   assert.equal(res.code, 201);
   assert.equal(seen.inserted.roomId, 'baker-btb330');
 });
+
+async function resolveReport(matchedCount) {
+  const original = process.env.MODERATOR_EMAILS;
+  process.env.MODERATOR_EMAILS = 'mod@myhunter.cuny.edu';
+  const calls = [];
+  const reports = { updateOne: async (...args) => { calls.push(args); return { matchedCount }; } };
+  const router = discussionsRouter({ collection: () => reports });
+  const res = { ...fakeRes(), end() { this.ended = true; } };
+  const req = {
+    params: { reportId: 'a'.repeat(24) },
+    user: { userId: 'mod-1', email: 'mod@myhunter.cuny.edu' },
+  };
+  try {
+    const route = findRoute(router, '/moderation/:reportId', 'patch').route;
+    await route.stack.at(-1).handle(req, res, rethrow);
+    return { res, calls };
+  } finally {
+    if (original === undefined) delete process.env.MODERATOR_EMAILS;
+    else process.env.MODERATOR_EMAILS = original;
+  }
+}
+
+test('resolving a missing or already resolved report answers 404', async () => {
+  const { res, calls } = await resolveReport(0);
+  assert.equal(res.code, 404);
+  assert.deepEqual(res.body, { error: 'Report not found or already resolved.' });
+  assert.equal(calls[0][0].resolvedAt, null);
+});
+
+test('resolving a report records who resolved it', async () => {
+  const { res, calls } = await resolveReport(1);
+  assert.equal(res.ended, true);
+  assert.equal(calls[0][1].$set.resolvedBy, 'mod-1');
+  assert.ok(calls[0][1].$set.resolvedAt instanceof Date);
+});
+
+function runThroughRouter(router, method, url) {
+  return new Promise((resolve, reject) => {
+    const res = { ...fakeRes(), end() { resolve({ res }); } };
+    res.json = body => { res.body = body; resolve({ res }); return res; };
+    const req = { method, url, headers: {}, query: {} };
+    router.handle(req, res, error => (error ? reject(error) : resolve({ fellThrough: true, res })));
+  });
+}
+
+test('unknown paths fall through to the app instead of answering 401', async () => {
+  const { router } = makeRouter();
+  for (const [method, url] of [['GET', '/anything'], ['DELETE', '/nope']]) {
+    const result = await runThroughRouter(router, method, url);
+    assert.equal(result.fellThrough, true);
+    assert.equal(result.res.code, 200);
+  }
+});
+
+test('a write route without a login is still 401', async () => {
+  const { router } = makeRouter();
+  const likeUrl = `/post/${'a'.repeat(24)}/like`;
+  for (const [method, url] of [['POST', '/room/baker-btb330'], ['PUT', likeUrl]]) {
+    const result = await runThroughRouter(router, method, url);
+    assert.equal(result.res.code, 401);
+  }
+});
+
+test('editing without relevantUntil keeps it; null clears it', async () => {
+  const updates = [];
+  const post = { _id: new ObjectId(), authorId: 'owner' };
+  const collection = { updateOne: async (...args) => updates.push(args) };
+  const router = discussionsRouter({ collection: () => collection });
+  const handler = findRoute(router, '/post/:postId', 'patch').route.stack.at(-1);
+  async function edit(body) {
+    const res = { ...fakeRes(), end() {} };
+    await handler.handle({ post, user: { userId: 'owner' }, body }, res, rethrow);
+    return updates.at(-1)[1].$set;
+  }
+  const kept = await edit({ category: 'general', text: 'Same time' });
+  assert.equal('relevantUntil' in kept, false);
+  const cleared = await edit({ category: 'general', text: 'No end', relevantUntil: null });
+  assert.equal(cleared.relevantUntil, null);
+});

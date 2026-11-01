@@ -9,6 +9,7 @@ import checkinsRouter from './routes/checkins.js';
 import discussionsRouter from './routes/discussions.js';
 import plannedSessionsRouter from './routes/planned-sessions.js';
 import errorHandler from './middleware/errorHandler.js';
+import { publicReadLimiter } from './middleware/rateLimit.js';
 import { checkEmailConfig } from './services/email.js';
 
 const app = express();
@@ -28,6 +29,25 @@ app.get('/', (req, res) => {
   res.json({ message: 'Hunter Study Space Finder API is running' });
 });
 
+// Safe to run on every startup.
+async function createIndexes(db) {
+  // No two users can share an email.
+  await db.collection('users').createIndex({ email: 1 }, { unique: true });
+
+  // Room updates: list a room's live posts newest first, and allow one like and one report
+  // per student per post.
+  await db.collection('roomUpdates').createIndex({ roomId: 1, deletedAt: 1, createdAt: -1 });
+  await db.collection('roomUpdateLikes').createIndex({ postId: 1, userId: 1 }, { unique: true });
+  await db.collection('roomUpdateReports').createIndex({ postId: 1, userId: 1 }, { unique: true });
+
+  // Planned sessions: find overlapping sessions for a student and for a room.
+  await db.collection('plannedSessions').createIndex({ userId: 1, startsAt: 1, endsAt: 1 });
+  await db.collection('plannedSessions').createIndex({ roomId: 1, startsAt: 1, endsAt: 1 });
+
+  // Check-ins: find the ones that have ended.
+  await db.collection('checkins').createIndex({ endsAt: 1 });
+}
+
 async function start() {
   if (!MONGODB_URI) {
     console.error('MONGODB_URI is not set.');
@@ -44,18 +64,13 @@ async function start() {
   const db = client.db();
   console.log('Connected to MongoDB');
 
-  // No two users can share an email. Safe to run on every startup.
-  await db.collection('users').createIndex({ email: 1 }, { unique: true });
+  await createIndexes(db);
 
+  // Caps public reads per IP; writes have their own limits
+  app.use('/api', publicReadLimiter);
   app.use('/api/auth', authRouter(db));
-  await db.collection('roomUpdates').createIndex({ roomId: 1, deletedAt: 1, createdAt: -1 });
-  await db.collection('roomUpdateLikes').createIndex({ postId: 1, userId: 1 }, { unique: true });
-  await db.collection('roomUpdateReports').createIndex({ postId: 1, userId: 1 }, { unique: true });
   app.use('/api/discussions', discussionsRouter(db));
-  await db.collection('plannedSessions').createIndex({ userId: 1, startsAt: 1, endsAt: 1 });
-  await db.collection('plannedSessions').createIndex({ roomId: 1, startsAt: 1, endsAt: 1 });
   app.use('/api/plans', plannedSessionsRouter(db));
-  await db.collection('checkins').createIndex({ endsAt: 1 });
   app.use('/api/checkins', checkinsRouter(db));
   app.use('/api/availability', availabilityRouter());
   app.use('/api/rooms', roomsRouter(db));

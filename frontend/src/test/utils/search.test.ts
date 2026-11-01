@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../../data/mockRooms'
+import { MOCK_ROOM_RESULTS } from '../fixtures/rooms'
 import { classifyRoomQuery, defaultSearchMoment, listedFloors, validateSearch } from '../../utils/search'
 
 const allowed = {

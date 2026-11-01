@@ -10,7 +10,10 @@ This repository holds all three parts. Each was built on its own branch, and eac
 | [`backend/`](backend/) | The API: student accounts, rooms and class sections | Node.js, Express 5, MongoDB Atlas |
 | [`frontend/`](frontend/) | The website students use | React 19, TypeScript, Vite |
 
-> **Status:** the frontend and backend are connected for **sign up, email verification and login**. Searching for rooms still uses sample data, because the backend can't answer "which rooms are free?" yet. See [What's not connected yet](#whats-not-connected-yet).
+> **Status:** the frontend and backend are connected for **accounts, room search, check-ins, study
+plans and room updates**. Room search asks the backend which rooms are free, from the scraped
+schedule. Favorites are the one student feature still kept only in the browser. See [What's not
+connected yet](#whats-not-connected-yet).
 
 ## Contents
 
@@ -20,6 +23,7 @@ This repository holds all three parts. Each was built on its own branch, and eac
 - [Web scraper](#web-scraper)
 - [Backend](#backend)
 - [Frontend](#frontend)
+- [Check-ins, study plans and room updates](#check-ins-study-plans-and-room-updates)
 - [Testing](#testing)
 - [What's not connected yet](#whats-not-connected-yet)
 - [More documentation](#more-documentation)
@@ -39,8 +43,9 @@ MongoDB Atlas                rooms, class sections, student accounts
    │
    ▼
 backend API                  http://localhost:3001
-   │   sign up, verify, login: connected (through Vite's /api proxy while developing)
-   │   rooms and availability: not connected yet
+   │   everything goes through Vite's /api proxy while developing
+   │   accounts, room search, check-ins, plans and room updates: connected
+   │   favorites: kept in the browser only
    ▼
 frontend                     the website
 ```
@@ -53,18 +58,25 @@ The schedule is scraped once per semester, not live. The current data is the **2
 Capstone-Project/
 ├── backend/
 │   ├── server.js            starts the API
-│   ├── routes/              the API endpoints: auth, rooms, users
-│   ├── middleware/          the login check for protected routes
-│   ├── services/email.js    sends verification codes by Gmail, or prints them in the terminal
+│   ├── routes/              the API endpoints: auth, users, rooms, availability, check-ins,
+│   │                        plans (planned-sessions) and room updates (discussions)
+│   ├── middleware/          the login check, the optional login check, rate limits, errors
+│   ├── services/            email.js (verification codes), new-york-time.js, and the
+│   │                        check-in and plan rules
 │   ├── scripts/             seed scripts that load rooms and sections into the database
-│   └── tests/               end-to-end test suite (Python)
+│   └── tests/               unit tests (node:test) and the end-to-end suite (Python)
+├── docs/
+│   └── room-updates.md      room updates: setup, moderation, API
 ├── frontend/
+│   ├── src/api/             apiRequest plus one module per feature (auth, rooms, availability,
+│   │                        checkins, plans, discussions)
 │   ├── src/pages/           one component per screen
-│   ├── src/components/      room cards, result lists, page layouts
-│   ├── src/state/           search and favorites state (StudentWorkflowProvider)
-│   ├── src/utils/           search rules, form validation, time helpers
-│   ├── src/data/            sample rooms and availability (temporary)
-│   ├── src/test/            the tests (Vitest), arranged like src/
+│   ├── src/components/      room cards and result lists; checkin/ and discussion/ hold the
+│   │                        check-in dialog and the room updates, landing/ the home page
+│   ├── src/state/           login, check-in, and search and favorites state
+│   ├── src/utils/           search rules, form validation, time helpers; newYorkTime.ts
+│   │                        mirrors backend/services/new-york-time.js
+│   ├── src/test/            the tests (Vitest), arranged like src/; fixtures/ holds sample rooms
 │   └── docs/                progress report
 └── web-scraper/
     ├── scraper/             the CUNY Global Search scraper
@@ -192,7 +204,11 @@ const available = engine.findAvailableRooms({
 });
 ```
 
-It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The full interface, its error codes and an Express example are in [web-scraper/docs/availability-engine.md](web-scraper/docs/availability-engine.md). The backend doesn't use the engine yet.
+It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The full interface, its
+error codes and an Express example are in
+[web-scraper/docs/availability-engine.md](web-scraper/docs/availability-engine.md). The backend
+builds one engine from the files in `data/` (`backend/routes/availability.js`) and uses it for room
+search, check-ins and study plans.
 
 ---
 
@@ -215,11 +231,20 @@ It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The f
 
     The counts are kept in memory, so restarting the server resets them.
   - **Deleting an account deletes everything the student created:** their room updates (and the likes and reports on them), the likes and reports they made, their study plans and their check-in. The account itself goes last, so if a step fails the student can simply try again.
+- **Public reads are limited per IP** to 1,000 a minute, and only `GET` requests count
+  (`publicReadLimiter` in `backend/middleware/rateLimit.js`). It is generous because every open page
+  checks the check-in counts every 15 seconds and campus Wi-Fi shares IPs. A blocked request gets a
+  `429` with `{ error: "Too many requests. Please wait a minute and try again." }`.
 - **Room updates, study plans and check-ins** have their own limits, counted per student. Plans and check-ins allow 20 changes a minute each, and a student can have at most 10 upcoming plans, so one account can't inflate a room's "students planning to be here" count. Room updates allow 3 posts and 30 other actions a minute.
   - **Room updates show "Maria G.", not full names.** Anyone can read them, and they often say where a student is right now. The full name stays in the database; only what the API sends is shortened.
 - **Errors always come back as JSON** (`backend/middleware/errorHandler.js`), e.g. `{ "error": "Something went wrong. Please try again." }`. The details only go to the server log. Malformed JSON in a request gets a `400`.
 - **Rooms.** The 218 rooms where Hunter classes meet. They're read-only: the API only lets you look them up.
-- **Sections.** The 846 class sections for Fall 2026, with the room, days and times each one meets. They'll be used to tell whether a room is busy. There's no API for them yet.
+- **Sections.** The 846 class sections for Fall 2026, with the room, days and times each one meets.
+  The database keeps them, but the API doesn't read them from there: availability is worked out from
+  the same files in `web-scraper/data/`, which the engine loads when the server starts. Restart the
+  server after a new scrape.
+- **Room search, check-ins, study plans and room updates.** See [Check-ins, study plans and room
+  updates](#check-ins-study-plans-and-room-updates).
 
 Rooms and sections aren't entered by hand. The seed scripts load them from the scraper's files.
 
@@ -237,6 +262,26 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `DELETE /api/users/me` | Delete your account `{password}` | Yes |
 | `GET /api/rooms` | List rooms; filter with `?building=` and `?floor=` | No |
 | `GET /api/rooms/:id` | Get one room, e.g. `/api/rooms/west-bldg-w503` | No |
+| `GET /api/availability/filters` | The buildings, floors, days and term coverage the search form offers | No |
+| `GET /api/availability?day=&time=&building=&floor=` | Rooms free at that day and time (`time` is `HH:MM`, 07:00 to 22:59; `floor` is optional). Without `time`, lists the building's rooms with `availabilityKnown: false` | No |
+| `GET /api/checkins/counts` | How many students are checked in, per room | No |
+| `GET /api/checkins/window/:roomId` | Whether check-ins are open for the room right now, how many minutes are free (`maxMinutes`) and the next class | No |
+| `GET /api/checkins/mine` | Your active check-in, or `null` | Yes |
+| `PUT /api/checkins/mine` | Check in `{roomId, durationMinutes}`. Checking in to the same room again changes the end time | Yes |
+| `DELETE /api/checkins/mine` | Check out | Yes |
+| `GET /api/plans/window/:roomId?date=&time=` | How long the room is free at a future start (`date` is `YYYY-MM-DD`, `time` is `HH:MM`, New York time) | No |
+| `GET /api/plans/room/:roomId/count?at=` | How many students plan to be in the room at that time (an ISO timestamp) | No |
+| `GET /api/plans/mine` | Your upcoming plans | Yes |
+| `POST /api/plans/mine` | Plan a session `{roomId, date, time, durationMinutes}` | Yes |
+| `DELETE /api/plans/mine/:id` | Cancel a plan | Yes |
+| `GET /api/discussions/room/:roomId?sort=&period=&offset=` | List a room's updates (`sort` is `recent` or `likes`; `period` is `today`, `week` or `all`) | No (a token adds your likes) |
+| `POST /api/discussions/room/:roomId` | Post an update `{category, text, relevantUntil}` | Yes |
+| `PATCH /api/discussions/post/:postId` | Edit your update; leaving out `relevantUntil` keeps its end time | Yes |
+| `DELETE /api/discussions/post/:postId` | Delete your update (a moderator can delete any) | Yes |
+| `PUT` / `DELETE /api/discussions/post/:postId/like` | Like or unlike an update | Yes |
+| `POST /api/discussions/post/:postId/report` | Report an update `{reason}` (needs a moderator to be configured) | Yes |
+| `GET /api/discussions/moderation` | The queue of open reports | Yes, moderators only |
+| `PATCH /api/discussions/moderation/:reportId` | Mark a report reviewed | Yes, moderators only |
 
 Routes that need a login expect the header `Authorization: Bearer <token>`. Public routes that show a little more to logged-in students (reading room updates) accept it too, but there an expired or invalid token is ignored instead of refused (`backend/middleware/optionalAuth.js`).
 
@@ -310,14 +355,17 @@ curl "localhost:3001/api/rooms?building=West%20Building&floor=5"
 
 `frontend/` is the website: React 19 with TypeScript, Vite and React Router.
 
-**Sign up, email verification and login are connected to the backend. Searching for rooms is not.** A search shows four sample rooms (two in North Building, two in West Building) with a demonstration schedule for Monday and Wednesday. Saved rooms last until the page is refreshed.
+**Accounts, room search, check-ins, study plans and room updates are all connected to the backend.**
+The search form is filled from `GET /api/availability/filters`, and a search calls `GET
+/api/availability`. Only favorites are not: saved rooms last until the page is refreshed. Searching
+and reading room updates work without logging in; checking in, planning and posting need an account.
 
 ### Running it
 
 ```
 cd frontend
 npm install
-npm run dev          # open the URL Vite prints; / redirects to /login. Start the backend too
+npm run dev          # open the URL Vite prints (the home page). Start the backend too
 npm run build        # type-checks, then builds the production site into dist/
 npm run preview      # serves the built site locally
 ```
@@ -326,17 +374,21 @@ npm run preview      # serves the built site locally
 
 | Route | Screen |
 |---|---|
+| `/` | The home page: what the site does, with links to log in, sign up and search |
 | `/login` | Log in, or choose **Browse spaces** to continue without an account |
 | `/signup` | Create an account |
 | `/verify-email` | Enter the 6-digit verification code |
 | `/spaces` | Find a space by building, day, time and (optionally) floor |
-| `/spaces/rooms/:roomId` | One room's details and availability |
+| `/spaces/rooms/:roomId` | One room's details, schedule, check-in and plans, and room updates |
 | `/favorites` | Saved spaces |
 
 ### How the frontend talks to the backend
 
 - **The proxy.** In development, Vite forwards every request that starts with `/api` to `http://localhost:3001` (`frontend/vite.config.ts`). The browser only ever sees one address, so the backend needs no CORS settings yet.
-- **API calls** are in `src/api/auth.ts`: `signup`, `verifyEmail`, `resendCode`, `login` and `getMe`. A reply that isn't OK throws an `ApiError` whose message is the backend's `{ error }` text.
+- **API calls** all go through `apiRequest` in `src/api/request.ts`, with one module per feature:
+  `auth.ts`, `rooms.ts`, `availability.ts`, `checkins.ts`, `plans.ts` and `discussions.ts`. A reply
+  that isn't OK throws an `ApiError` whose message is the backend's `{ error }` text. A server that
+  can't be reached gives an `ApiError` with status `0`.
 - **Staying logged in.** `src/state/auth.tsx` keeps the logged-in student. The login token is saved in `localStorage` under `auth_token`. After a refresh, the app asks `GET /api/auth/me` who the token belongs to; an expired token (they last 1 day) is thrown away, and so is one for a deleted account. Logging out just forgets the token.
 - **The student flow:**
   - **Sign up:** name, email and password → `/verify-email`. If the email is already registered, the page offers **Log in** or **verify your email**. If the account was created but the email couldn't be sent, the verify page says so and **Resend code** is available.
@@ -345,15 +397,66 @@ npm run preview      # serves the built site locally
   - **Header:** shows the student's name and **Log out** while logged in.
 - **The frontend and backend check the same signup rules** (three CUNY email domains; a name of 1–100 characters; a password of 8+ characters with an uppercase letter, a lowercase letter and a number). The backend is the one that enforces them. If you change a rule, change it in `frontend/src/utils/validation.ts` and `backend/routes/auth.js` together.
 
-### Where the sample data will be replaced
+### Check-ins, plans and room updates in the frontend
 
-The screens already separate fetching data from showing it, so the sample data can be swapped for real requests in these places:
+- `src/components/checkin/` holds the check-in dialog (check in now, or plan for later), the active
+  check-in and the list of upcoming plans. The hooks next to them (`useCheckinWorkflow.ts` and
+  others) keep the dialog's logic out of the components.
+- `src/components/discussion/` holds the room updates: the post list, the composer, filters,
+  reporting and the moderators' queue.
+- `src/state/checkins.tsx` polls the check-in counts every 15 seconds on the search and favorites
+  pages.
+- `src/utils/newYorkTime.ts` mirrors `backend/services/new-york-time.js` (opening hours and New York
+  time), so the dialog and the server agree on what "open" means. Change them together.
 
-| In the frontend today | Will be replaced by |
-|---|---|
-| `MOCK_ROOM_RESULTS` (`src/data/mockRooms.ts`) and `TEMPORARY_BUILDING_OPTIONS` (`src/pages/SpacesPage.tsx`) | `GET /api/rooms` |
-| `findSampleAvailability` (`src/data/sampleAvailability.ts`) | An availability endpoint (not built yet) |
-| Favorites kept in `StudentWorkflowProvider` (`src/state/studentWorkflow.tsx`) | A favorites API (not built yet) |
+---
+
+## Check-ins, study plans and room updates
+
+Three features let students see and share what is happening in a room. They work from the scraped
+class schedule and are all in the backend (`routes/checkins.js`, `routes/planned-sessions.js`,
+`routes/discussions.js`). All times are New York time.
+
+### Check-ins
+
+A check-in tells other students "I'm studying here now". The room's page shows how many students are
+checked in, and a logged-in student can check in for a while.
+
+- **Hours:** 7:00 AM to 11:00 PM. Outside them the server refuses with `409` and code `CLOSED`.
+- **Length:** at most 180 minutes, and never past the next scheduled class in that room or 11:00 PM.
+  If a class is happening now, or starts too soon, the room can't be checked into (`409`,
+  `ROOM_UNAVAILABLE`).
+- **One at a time.** A student has one active check-in. Checking in to another room means checking
+  out first (`409`, `ALREADY_CHECKED_IN`). Checking in again to the same room changes the end time.
+- A check-in ends by itself at its end time. It is not a reservation.
+
+### Study plans
+
+A plan says "I'll be in this room at this time", so students can see how busy a room is likely to
+be. Plans don't reserve the room.
+
+- **Start:** within the next 7 calendar days, from 7:00 AM to 10:45 PM. A start less than 5 minutes
+  away is refused (`USE_CHECK_IN`): use a check-in instead.
+- **Length:** 15 minutes at least, 180 at most, and not past the next class in that room or 11:00 PM
+  (`409`, `ROOM_UNAVAILABLE` if a class is on at the start).
+- **Limits:** a student can't have two overlapping plans (`409`, `OVERLAPPING_PLAN`) and can have at
+  most 10 upcoming plans (`409`, `TOO_MANY_PLANS`). The cap keeps one account from inflating a
+  room's planned count.
+- Plans are cancelled, not deleted, so cancelled ones disappear from every list and count.
+
+### Room updates
+
+Short notices about a room, such as "locked" or "tutoring here at 3". Anyone can read them.
+Logged-in students can post (500 characters, in the General, Locked, Event or Tutoring category,
+with an optional end time), edit and delete their own, and like others'. Authors are shown as first
+name and last initial ("Maria G."); the full name is never sent. Posts are limited to 3 a minute.
+
+Moderation is off until you set `MODERATOR_EMAILS` in `backend/.env` to a comma-separated list of
+moderators' account emails, then restart the backend. Without it nobody can report an update and the
+report queue is empty. Moderators can then review reports and remove posts. The setup, the rules and
+the manual checks are in [docs/room-updates.md](docs/room-updates.md).
+
+The endpoints for all three are in the [Endpoints](#endpoints) table.
 
 ---
 
@@ -363,43 +466,63 @@ Each part has its own tests. Run them inside that part's folder after `npm insta
 
 | Part | Command | What it checks | Also needs |
 |---|---|---|---|
-| Backend | `cd backend && npm test` | The whole account flow and both seed scripts, against a real server and the real database | `backend/.env`, Python 3 |
-| Backend unit tests | `cd backend && node --test tests/*.test.js` | Check-ins, study plans, room updates, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
+| Backend | `cd backend && npm test` | Runs the unit tests, then the end-to-end suite: accounts, both seed scripts, and check-ins, plans and room updates, against a real server and the real database | `backend/.env`, Python 3 |
+| Backend unit tests | `cd backend && npm run test:unit` | Check-ins, study plans, room updates, availability routes, rate limits, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
+| Backend end-to-end tests | `cd backend && npm run test:e2e` | Only the end-to-end suite (`npm test -- --only features` runs one group) | `backend/.env`, Python 3 |
 | Web scraper | `cd web-scraper && npm test` | Reading CUNY's results pages, and the availability engine's rules (times, filters, error codes, the current dataset) | Nothing else: no browser or network |
-| Frontend | `cd frontend && npm test` | Form validation, search rules, room cards, result messages, the student workflow, and the sign up, verification and login screens against a fake backend (Vitest and React Testing Library) | Nothing else: it doesn't need the real backend |
+| Frontend | `cd frontend && npm test` | Form validation, search rules, room cards, result messages, the student workflow, check-ins, the API helper, the room page, and the sign up, verification and login screens against a fake backend (Vitest and React Testing Library) | Nothing else: it doesn't need the real backend |
 
 ### Backend tests in detail
 
-The backend suite starts its own copy of the server on port 3099, so it doesn't conflict with `npm run dev`. It then checks two things:
+The backend suite starts its own copy of the server on port 3099, so it doesn't conflict with `npm
+run dev`. It then checks three things:
 
 1. **Accounts.** A new user signs up, gets a code, verifies, logs in, uses the protected routes, and deletes their account. Codes are only printed to the terminal during tests, never emailed. It signs up with one password and verifies with another, then checks that the signup password no longer works. It also checks that wrong passwords for one email are blocked after 10 tries, and that bad input is refused: a non-CUNY email, an email hiding a second address, a verification without a password, a weak password (too short, or missing an uppercase letter, a lowercase letter or a number), a blank or too-long name, a wrong code or password, and a missing token.
 2. **Data.** Both seed scripts run twice. Afterwards the database must have exactly one copy of every room and section, and every section must point at a real room.
+3. **Features** (the `features` group). A second throwaway account checks the room's check-in
+   window, then checks in or, depending on the time of day, is refused because it's closed or a
+   class is on, so the test never fails because of when it runs. It finds a free slot in the next 7
+   days, creates a plan and checks it in `/mine` and the room's planned count, is refused an
+   overlapping plan, and cancels it. It posts a room update and checks the author shows as "Feature
+   T.", edits it without an end time and checks the end time stays, likes and unlikes it, reads with
+   a bad token (still `200`), and checks that an unknown path under `/api/discussions` is `404` and
+   a write without a login is `401`. Last, it deletes the account and checks, through the public
+   APIs, that its update and planned session are gone.
 
 Each test prints ✓ or ✗. If a test fails, the tests after it in the same group are skipped, and the command exits with an error.
 
 | Command | Does |
 |---|---|
 | `npm test` | Runs everything |
-| `npm test -- --only auth` | Runs one group: `auth` or `seeds` |
+| `npm test -- --only auth` | Runs one group: `auth`, `seeds` or `features` (`--only features`) |
 | `npm test -- -v` | Also prints the server log and the seed scripts' output |
 | `npm test -- --list` | Lists the tests without running them |
 
-The tests use the real database in `.env`. They create one throwaway account (`hssf-test-...@myhunter.cuny.edu`) and delete it at the end, and they reload rooms and sections the same way the seed scripts do.
+The tests use the real database in `.env`. They create two throwaway accounts
+(`hssf-test-...@myhunter.cuny.edu`, one for `auth` and one for `features`) and delete them at the
+end, even when a test fails, and they reload rooms and sections the same way the seed scripts do.
+
+### Linting
+
+The frontend has no linter yet. Add ESLint, with the React hooks rules, once typescript-eslint
+supports TypeScript 7.
 
 ---
 
 ## What's not connected yet
 
-- **Room search still uses sample data.** The frontend shows four sample rooms and a demonstration schedule. [Where the sample data will be replaced](#where-the-sample-data-will-be-replaced) lists the places to change.
-- **The backend can't answer "which rooms are free?" yet.** The scraper's [availability engine](#availability-engine) was built for this, but no backend route uses it.
-- **Nothing requires a login yet.** Logging in only changes the header. Anyone can still use the search pages.
 - **Deployment isn't set up.** The `/api` proxy only exists while `npm run dev` is running. A built site needs either a host that forwards `/api` to the backend, or an API address setting in the frontend plus CORS on the backend.
 - **Favorites don't exist in the backend yet.** The frontend keeps favorites only until the page is refreshed.
+- **Most of the site doesn't require a login.** Searching and reading room updates work for anyone.
+  Only checking in, planning, posting and the account pages need one.
 - **The data runs out on 2026-12-21,** when every Fall 2026 section ends. After that, every room will look free until the next term is scraped.
+- **Room updates have no notifications.** Someone on the team has to watch the report queue.
 
 ---
 
 ## More documentation
 
 - [web-scraper/docs/availability-engine.md](web-scraper/docs/availability-engine.md): the availability engine's full interface, for building the backend routes
+- [docs/room-updates.md](docs/room-updates.md): room updates: setup, moderation, API and a manual
+  check
 - [frontend/docs/FRONTEND_PROGRESS_REPORT_3.md](frontend/docs/FRONTEND_PROGRESS_REPORT_3.md): what the frontend can do, and where it will connect to the backend

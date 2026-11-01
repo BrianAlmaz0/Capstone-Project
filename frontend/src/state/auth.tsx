@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, getMe, type PublicUser } from '../api/auth'
+import { getMe, type PublicUser } from '../api/auth'
+import { ApiError } from '../api/request'
 
 const TOKEN_KEY = 'auth_token'
 
@@ -66,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Any other failure (such as the server being down) keeps the token for next time.
         if (error instanceof ApiError && (error.status === 401 || error.status === 404)) {
           storeToken(null)
+          if (!cancelled) setToken(null)
         }
       })
       .finally(() => {

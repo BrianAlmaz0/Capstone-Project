@@ -1,4 +1,5 @@
 import type { RoomResult } from '../types/room'
+import { CLOSE_MINUTES, minutesFromTime, newYorkParts, OPEN_MINUTES } from './newYorkTime'
 
 export type SearchFieldErrors = {
   building?: string
@@ -17,8 +18,6 @@ export type SearchInput = {
 export type RoomQueryStatus = 'ready' | 'no-match' | 'source-empty' | 'failed'
 
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-const SEARCH_OPEN_MINUTES = 7 * 60
-const SEARCH_CLOSE_MINUTES = 23 * 60
 
 export type DefaultSearchMoment = {
   day: string
@@ -28,23 +27,33 @@ export type DefaultSearchMoment = {
 }
 
 export function defaultSearchMoment(now = new Date()): DefaultSearchMoment {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-    weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(now).map(({ type, value }) => [type, value]))
+  const parts = newYorkParts(now)
   const currentMinutes = Number(parts.hour) * 60 + Number(parts.minute)
+  const weekday = parts.weekday
 
-  if (currentMinutes >= SEARCH_CLOSE_MINUTES) {
-    const nextDate = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1, 12))
+  if (currentMinutes >= CLOSE_MINUTES) {
+    const nextDate = new Date(Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day) + 1,
+      12,
+    ))
     const dayLabel = nextDate.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' })
     return { day: dayLabel.toLowerCase(), dayLabel, time: '07:00', adjustment: 'after-close' }
   }
-  if (currentMinutes < SEARCH_OPEN_MINUTES) {
-    return { day: parts.weekday.toLowerCase(), dayLabel: parts.weekday, time: '07:00', adjustment: 'before-open' }
+  if (currentMinutes < OPEN_MINUTES) {
+    return {
+      day: weekday.toLowerCase(),
+      dayLabel: weekday,
+      time: '07:00',
+      adjustment: 'before-open',
+    }
   }
   return {
-    day: parts.weekday.toLowerCase(), dayLabel: parts.weekday,
-    time: `${parts.hour}:${parts.minute}`, adjustment: null,
+    day: weekday.toLowerCase(),
+    dayLabel: weekday,
+    time: `${parts.hour}:${parts.minute}`,
+    adjustment: null,
   }
 }
 
@@ -96,9 +105,8 @@ export function validateSearch(
   } else if (!TIME_PATTERN.test(time)) {
     errors.time = 'Enter a valid time.'
   } else {
-    const [hours, minutes] = time.split(':').map(Number)
-    const totalMinutes = hours * 60 + minutes
-    if (totalMinutes < SEARCH_OPEN_MINUTES || totalMinutes >= SEARCH_CLOSE_MINUTES) {
+    const totalMinutes = minutesFromTime(time)
+    if (totalMinutes < OPEN_MINUTES || totalMinutes >= CLOSE_MINUTES) {
       errors.time = 'Choose a time from 7:00 AM through 10:59 PM.'
     }
   }

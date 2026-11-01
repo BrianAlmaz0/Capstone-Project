@@ -31,6 +31,7 @@ test('rejects occupied, past, outside-hours, and dates beyond the seven-day pick
 test('planned durations require at least 15 whole minutes and respect the schedule limit', () => {
   for (const value of [undefined, '30', 1, 14, 30.5, 61]) assert.throws(() => validatePlannedDuration(value, 60), { code: 'INVALID_DURATION' });
   validatePlannedDuration(15, 60);
+  assert.throws(() => validatePlannedDuration(10, 10), { code: 'WINDOW_TOO_SHORT' });
   validatePlannedDuration(60, 60);
 });
 
@@ -57,6 +58,9 @@ function plansHarness({ upcoming = 0 } = {}) {
     async countDocuments(filter) { calls.counts.push(filter); return upcoming; },
     async findOne(filter) { calls.overlap.push(filter); return null; },
     async insertOne(doc) { calls.inserted.push(doc); return { insertedId: { toString: () => 'id1' } }; },
+    // The post-insert race check (see planned-sessions-race.test.js) finds no other plans here
+    find() { return { toArray: async () => [] }; },
+    async deleteOne() {},
   };
   const router = plannedSessionsRouter({ collection: () => collection });
   async function call(method, path, { body = {}, params = {}, query = {} } = {}) {

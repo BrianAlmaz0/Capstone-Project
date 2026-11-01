@@ -46,7 +46,8 @@ const filters = {
 }
 
 function jsonResponse(body: unknown) {
-  return { ok: true, json: async () => body } as Response
+  const text = async () => JSON.stringify(body)
+  return { ok: true, status: 200, json: async () => body, text } as Response
 }
 
 beforeEach(() => {

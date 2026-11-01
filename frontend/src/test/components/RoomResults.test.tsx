@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../../data/mockRooms'
+import { MOCK_ROOM_RESULTS } from '../fixtures/rooms'
 import type { SearchCriteria } from '../../state/studentWorkflow'
 import RoomResults from '../../components/RoomResults'
 

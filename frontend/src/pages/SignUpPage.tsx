@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, signup } from '../api/auth'
+import { signup } from '../api/auth'
+import { ApiError } from '../api/request'
 import AuthLayout from '../components/AuthLayout'
 import PasswordFields from '../components/PasswordFields'
 import { useAuth } from '../state/auth'
