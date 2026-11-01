@@ -7,6 +7,7 @@ import availabilityRouter from './routes/availability.js';
 import requireAuth from './middleware/requireAuth.js';
 import checkinsRouter from './routes/checkins.js';
 import discussionsRouter from './routes/discussions.js';
+import plannedSessionsRouter from './routes/planned-sessions.js';
 import { checkEmailConfig } from './services/email.js';
 
 const app = express();
@@ -50,6 +51,9 @@ async function start() {
   await db.collection('roomUpdateLikes').createIndex({ postId: 1, userId: 1 }, { unique: true });
   await db.collection('roomUpdateReports').createIndex({ postId: 1, userId: 1 }, { unique: true });
   app.use('/api/discussions', discussionsRouter(db));
+  await db.collection('plannedSessions').createIndex({ userId: 1, startsAt: 1, endsAt: 1 });
+  await db.collection('plannedSessions').createIndex({ roomId: 1, startsAt: 1, endsAt: 1 });
+  app.use('/api/plans', plannedSessionsRouter(db));
   await db.collection('checkins').createIndex({ endsAt: 1 });
   app.use('/api/checkins', checkinsRouter(db));
   app.use('/api/availability', availabilityRouter());

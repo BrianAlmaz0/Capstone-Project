@@ -9,14 +9,9 @@ import RoomResults from '../components/RoomResults'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult } from '../types/room'
-import { normalizeSearchTime, validateSearch, type RoomQueryStatus } from '../utils/search'
+import { defaultSearchMoment, normalizeSearchTime, validateSearch, type RoomQueryStatus } from '../utils/search'
 
 const SCHEDULE_HINT_ID = 'spaces-schedule-hint'
-
-function currentLocalTime(): string {
-  const now = new Date()
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-}
 
 function SpacesPage() {
   const {
@@ -44,6 +39,7 @@ function SpacesPage() {
   const [isSearching, setIsSearching] = useState(false)
   const floorOptions = filters?.floorsByBuilding[search.building] ?? []
   const submittedCriteria = search.submitted
+  const [defaultMoment] = useState(defaultSearchMoment)
 
   useEffect(() => {
     let active = true
@@ -90,8 +86,7 @@ function SpacesPage() {
       return
     }
 
-    const resolvedTime = normalizeSearchTime(search.time) || currentLocalTime()
-    if (!search.time) setTime(resolvedTime)
+    const resolvedTime = normalizeSearchTime(search.time)
     const criteria = {
       building: search.building,
       day: search.day,
@@ -124,11 +119,10 @@ function SpacesPage() {
     <AppLayout>
       <div className="spaces-page">
         <header className="spaces-intro">
-          <p className="spaces-intro__eyebrow">Hunter College</p>
+          <p className="spaces-intro__eyebrow">Campus spaces</p>
           <h1>Find a Study Space</h1>
           <p className="spaces-intro__description">
-            Find study spaces by building and day using the scraped Hunter course
-            schedule.
+            Choose a building and time. Find classrooms with a gap in the course schedule.
           </p>
         </header>
 
@@ -254,6 +248,10 @@ function SpacesPage() {
                 id="spaces-time"
                 name="time"
                 type="time"
+                min="07:00"
+                max="22:59"
+                step="60"
+                required
                 value={search.time}
                 aria-invalid={Boolean(errors.time)}
                 aria-describedby={
@@ -270,7 +268,11 @@ function SpacesPage() {
                 }}
               />
               <p className="spaces-search__hint">
-                Defaults to your current local time. You can choose another time.
+                {defaultMoment.adjustment === 'after-close'
+                  ? `Today’s search hours have ended. Defaulting to ${defaultMoment.dayLabel} at 7:00 AM.`
+                  : defaultMoment.adjustment === 'before-open'
+                    ? 'Search hours have not started. Defaulting to today at 7:00 AM.'
+                    : 'Defaults to the current New York time. Search from 7:00 AM to 11:00 PM.'}
               </p>
               {errors.time && (
                 <p className="spaces-search__error" id="spaces-time-error" role="alert">

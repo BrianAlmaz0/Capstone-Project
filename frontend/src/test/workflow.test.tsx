@@ -30,6 +30,10 @@ const filters = {
     { value: 'monday', label: 'Monday' },
     { value: 'tuesday', label: 'Tuesday' },
     { value: 'wednesday', label: 'Wednesday' },
+    { value: 'thursday', label: 'Thursday' },
+    { value: 'friday', label: 'Friday' },
+    { value: 'saturday', label: 'Saturday' },
+    { value: 'sunday', label: 'Sunday' },
   ],
   metadata: {
     term: '2026 Fall Term',
@@ -99,7 +103,7 @@ describe('student workflow', () => {
     await user.click(screen.getByRole('button', { name: 'Find Spaces' }))
 
     expect(screen.getByText('Please select a building.')).toBeInTheDocument()
-    expect(screen.getByText('Please select a day.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Day')).not.toHaveValue('')
     expect(screen.queryByText(/N-201/)).not.toBeInTheDocument()
   })
 

@@ -19,11 +19,11 @@ function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#app-content">Skip to main content</a>
       <header className="app-header">
         <div className="app-header__inner">
           <Link className="app-brand" to="/spaces">
-            <span className="app-brand__mark" aria-hidden="true">H</span>
-            <span className="app-brand__name">Hunter Study Space Finder</span>
+            <span className="service-wordmark"><strong>Hunter College</strong><span>Study Space Finder</span></span>
           </Link>
 
           <nav className="app-navigation" aria-label="Main navigation">
@@ -31,7 +31,6 @@ function AppLayout({ children }: AppLayoutProps) {
               className={({ isActive }) =>
                 `app-navigation__link${isActive ? ' is-active' : ''}`
               }
-              end
               to="/spaces"
             >
               Find a Space
@@ -67,7 +66,8 @@ function AppLayout({ children }: AppLayoutProps) {
         </div>
       </header>
 
-      <main className="app-main"><ActiveCheckin />{children}</main>
+      <main id="app-content" tabIndex={-1} className="app-main"><ActiveCheckin />{children}</main>
+      <footer className="service-footer"></footer>
     </div>
   )
 }

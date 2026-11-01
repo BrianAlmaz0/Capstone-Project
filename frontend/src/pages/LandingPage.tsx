@@ -9,7 +9,7 @@ function LandingPage() {
   return (
     <div className="landing-page" id="top">
       <LandingHeader />
-      <main id="landing-content">
+      <main id="landing-content" tabIndex={-1}>
         <HeroSection />
         <HowItWorks />
         <FeaturesSection />

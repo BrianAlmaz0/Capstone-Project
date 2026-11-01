@@ -28,6 +28,16 @@ export const engine = createAvailabilityEngine({
 const roomInventory = readDataFile('hunter-room-inventory.json');
 const filterOptions = engine.getFilterOptions();
 
+export function validateSearchHours(time) {
+  if (!/^\d{2}:\d{2}$/.test(String(time))) return;
+  const [hours, minutes] = String(time).split(':').map(Number);
+  if (hours > 23 || minutes > 59) return;
+  const totalMinutes = hours * 60 + minutes;
+  if (totalMinutes < 7 * 60 || totalMinutes >= 23 * 60) {
+    throw new AvailabilityError('OUTSIDE_SEARCH_HOURS', 'time must be from 07:00 through 22:59');
+  }
+}
+
 function listRooms({ building, floor }) {
   if (typeof building !== 'string' || !filterOptions.buildings.includes(building)) {
     throw new AvailabilityError('UNKNOWN_BUILDING', `unknown building: ${building}`);
@@ -67,6 +77,7 @@ export default function availabilityRouter() {
       if (!DAYS.some((day) => day.value === String(req.query.day).toLowerCase())) {
         throw new AvailabilityError('INVALID_DAY', 'day must be Monday-Sunday');
       }
+      if (req.query.time) validateSearchHours(req.query.time);
       const results = req.query.time
         ? engine.findAvailableRooms({
             day: req.query.day,

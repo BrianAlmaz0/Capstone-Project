@@ -22,7 +22,7 @@ function FeaturesSection() {
     >
       <div className="landing-wrap">
         <div className="landing-section__intro">
-          <h2 id="features-title">Built for the Way Hunter Students Study.</h2>
+          <h2 id="features-title">Your campus.<br />Your study time.</h2>
         </div>
         <ul className="landing-features">
           {features.map((feature) => (
