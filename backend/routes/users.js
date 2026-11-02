@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { toObjectId } from '../utils.js';
+import { anonymizeUserData, newAnonymousId } from '../services/account-data.js';
 
 const MAX_NAME_LENGTH = 100;
 
@@ -11,23 +12,21 @@ const HIDE_SECRETS = {
     verificationExpiresAt: 0,
     verificationAttempts: 0,
     lastCodeSentAt: 0,
+    anonymousId: 0,
   },
 };
 
-// Deletes everything the student created. Other collections store the user id as the token's
-// string, not an ObjectId; checkins use it as the document _id.
-async function deleteUserData(db, userId) {
-  const myPosts = db.collection('roomUpdates').find({ authorId: userId }).project({ _id: 1 });
-  const posts = await myPosts.toArray();
-  const postIds = posts.map((post) => post._id);
-  // Likes and reports go before the posts, so a retry can still find the posts after a failure
-  await db.collection('roomUpdateLikes').deleteMany({ postId: { $in: postIds } });
-  await db.collection('roomUpdateReports').deleteMany({ postId: { $in: postIds } });
-  await db.collection('roomUpdateLikes').deleteMany({ userId });
-  await db.collection('roomUpdateReports').deleteMany({ userId });
-  await db.collection('roomUpdates').deleteMany({ authorId: userId });
-  await db.collection('plannedSessions').deleteMany({ userId });
-  await db.collection('checkins').deleteOne({ _id: userId });
+// Reuses the anonymous id from an earlier attempt, so a retry after a failure re-keys the
+// leftover data under the same id instead of creating a second one.
+async function getOrCreateAnonymousId(users, user) {
+  if (user.anonymousId) return user.anonymousId;
+  // Only set it if still missing, in case a second request is deleting the same account
+  await users.updateOne(
+    { _id: user._id, anonymousId: { $exists: false } },
+    { $set: { anonymousId: newAnonymousId() } },
+  );
+  const saved = await users.findOne({ _id: user._id }, { projection: { anonymousId: 1 } });
+  return saved.anonymousId;
 }
 
 // Every route here runs behind requireAuth (see server.js), so req.user is always set.
@@ -59,7 +58,8 @@ export default function usersRouter(db) {
     res.json(user);
   });
 
-  // DELETE the logged-in user's account. Needs the password again, so a stolen token alone can't do it.
+  // DELETE the logged-in user's account. Needs the password again, so a stolen token alone
+  // can't do it.
   router.delete('/me', async (req, res) => {
     const { password } = req.body ?? {};
     if (typeof password !== 'string') {
@@ -72,7 +72,9 @@ export default function usersRouter(db) {
       return res.status(401).json({ error: 'Incorrect password' });
     }
     // Data first, user last: if a step fails, the account still exists and the student can retry.
-    await deleteUserData(db, req.user.userId);
+    // Their posts, plans and likes stay, but under an anonymous id with no name.
+    const anonymousId = await getOrCreateAnonymousId(users, user);
+    await anonymizeUserData(db, req.user.userId, anonymousId);
     await users.deleteOne({ _id });
     res.status(204).end();
   });

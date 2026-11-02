@@ -27,7 +27,9 @@ export function validatePost(body, now = new Date()) {
 
 // Public display name: first name plus last initial, e.g. "Maria Gonzalez" -> "Maria G.".
 // Full names stay in the database; only API responses are shortened.
+// A missing name means the author deleted their account (see services/account-data.js).
 export function publicAuthorName(name) {
+  if (name === null || name === undefined) return 'Deleted student';
   if (typeof name !== 'string') return 'Student';
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'Student';

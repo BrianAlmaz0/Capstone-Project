@@ -103,22 +103,29 @@ test('publicAuthorName shows first name and last initial only', () => {
   assert.equal(publicAuthorName('ana de la cruz'), 'ana C.');
   assert.equal(publicAuthorName('Maria'), 'Maria');
   assert.equal(publicAuthorName('  Maria '), 'Maria');
-  for (const bad of ['', '   ', null, undefined, 42, {}]) {
+  for (const bad of ['', '   ', 42, {}]) {
     assert.equal(publicAuthorName(bad), 'Student');
   }
+});
+
+test('publicAuthorName shows "Deleted student" when the name was removed', () => {
+  assert.equal(publicAuthorName(null), 'Deleted student');
+  assert.equal(publicAuthorName(undefined), 'Deleted student');
+  assert.equal(publicAuthorName('Maria Gonzalez'), 'Maria G.');
 });
 
 test('listing returns shortened author names, never full names', async () => {
   const rows = [
     { _id: 1, authorName: 'Maria Gonzalez', text: 'hi' },
     { _id: 2, authorName: 'Ana de la Cruz', text: 'yo' },
-    { _id: 3, text: 'no name stored' },
+    { _id: 3, authorName: null, text: 'author deleted their account' },
   ];
   const { router } = makeRouter({ rows });
   const res = fakeRes();
   const req = { params: { roomId: 'room' }, query: {} };
   await findRoute(router, '/room/:roomId', 'get').route.stack[0].handle(req, res, rethrow);
-  assert.deepEqual(res.body.items.map(i => i.authorName), ['Maria G.', 'Ana C.', 'Student']);
+  const names = res.body.items.map(i => i.authorName);
+  assert.deepEqual(names, ['Maria G.', 'Ana C.', 'Deleted student']);
   assert.ok(!JSON.stringify(res.body).includes('Gonzalez'));
 });
 

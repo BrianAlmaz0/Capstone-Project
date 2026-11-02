@@ -3,12 +3,19 @@
 
     node --env-file-if-exists=.env tests/db_inspect.mjs stats
     node --env-file-if-exists=.env tests/db_inspect.mjs delete-test-users
+    node --env-file-if-exists=.env tests/db_inspect.mjs purge-test-data post <postId>
+    node --env-file-if-exists=.env tests/db_inspect.mjs purge-test-data user <userId>
 
   stats              counts and duplicate checks for `rooms` and `sections`
   delete-test-users  removes every account the test suite created (hssf-test-*@myhunter.cuny.edu)
+  purge-test-data    hard-deletes everything one test account created (posts, likes, reports,
+                     plans, check-in). The owner is named by:
+                       post <postId>  a test post whose author was anonymized (deleted-...)
+                       user <userId>  an existing account whose email matches the test emails
+                     Anything else is refused, so real data can't be purged by mistake.
 */
 
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 
 // Must match TEST_EMAIL_PREFIX in run_tests.py
 const TEST_EMAIL_RE = /^hssf-test-[0-9a-f]+@myhunter\.cuny\.edu$/;
@@ -57,7 +64,49 @@ async function deleteTestUsers(db) {
   return { deleted: deletedCount };
 }
 
-const COMMANDS = { stats, 'delete-test-users': deleteTestUsers };
+// Finds the id the test data is stored under, or throws if it isn't clearly test data
+async function findTestOwnerId(db, kind, id) {
+  if (!ObjectId.isValid(id)) throw new Error(`Not an id: ${id}`);
+  if (kind === 'post') {
+    const post = await db.collection('roomUpdates').findOne({ _id: new ObjectId(id) });
+    // Only a post the test already deleted through the API (so anonymized) may be purged
+    if (!post?.authorId?.startsWith('deleted-')) throw new Error('Not an anonymized post');
+    return post.authorId;
+  }
+  if (kind === 'user') {
+    const user = await db.collection('users').findOne({ _id: new ObjectId(id) });
+    if (!TEST_EMAIL_RE.test(user?.email ?? '')) throw new Error('Not a test account');
+    return id;
+  }
+  throw new Error('Name the owner as: post <postId> | user <userId>');
+}
+
+async function purgeTestData(db, kind, id) {
+  const ownerId = await findTestOwnerId(db, kind, id);
+  const posts = await db.collection('roomUpdates').find({ authorId: ownerId }).toArray();
+  const onTheirPosts = { postId: { $in: posts.map((post) => post._id) } };
+  const byOwner = { userId: ownerId };
+
+  const deleteFrom = async (name, filter) =>
+    (await db.collection(name).deleteMany(filter)).deletedCount;
+
+  const purged = {
+    roomUpdateLikes: await deleteFrom('roomUpdateLikes', onTheirPosts)
+      + await deleteFrom('roomUpdateLikes', byOwner),
+    roomUpdateReports: await deleteFrom('roomUpdateReports', onTheirPosts)
+      + await deleteFrom('roomUpdateReports', byOwner),
+    roomUpdates: await deleteFrom('roomUpdates', { authorId: ownerId }),
+    plannedSessions: await deleteFrom('plannedSessions', byOwner),
+    checkins: await deleteFrom('checkins', { _id: ownerId }),
+  };
+  return { purged };
+}
+
+const COMMANDS = {
+  stats,
+  'delete-test-users': deleteTestUsers,
+  'purge-test-data': purgeTestData,
+};
 const command = COMMANDS[process.argv[2]];
 if (!command) {
   console.error(`Usage: db_inspect.mjs ${Object.keys(COMMANDS).join(' | ')}`);
@@ -67,7 +116,7 @@ if (!command) {
 const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
 await client.connect();
 try {
-  console.log(JSON.stringify(await command(client.db())));
+  console.log(JSON.stringify(await command(client.db(), ...process.argv.slice(3))));
 } finally {
   await client.close();
 }

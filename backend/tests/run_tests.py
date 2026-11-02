@@ -57,6 +57,8 @@ PLAN_ROOMS_TO_TRY = 25  # how many rooms to search for a free slot to plan
 PLAN_DAYS_AHEAD = (1, 2, 3, 4, 5, 6)  # plans may start within the next 7 calendar days
 PLAN_TIMES = ("09:00", "11:30", "14:00", "16:30", "19:00")
 PLAN_MINUTES = 15  # the shortest plan allowed
+FEATURE_FULL_NAME = "Feature Tester"  # the second account's name, which must not outlive it
+DELETED_AUTHOR = "Deleted student"  # what an anonymized post shows as its author
 
 
 # Output ----------------------------------------------------------------------
@@ -229,6 +231,24 @@ def delete_test_users():
     if result.returncode != 0:
         return None
     return json.loads(result.stdout)["deleted"]
+
+
+def purge_test_data(kind, owner_id):
+    """Hard-deletes the data of one test account. Returns the counts, or None if it failed."""
+    try:
+        result = subprocess.run(
+            ["node", "--env-file-if-exists=.env", "tests/db_inspect.mjs", "purge-test-data",
+             kind, owner_id],
+            cwd=BACKEND,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if result.returncode != 0:
+            return None
+        return json.loads(result.stdout)["purged"]
+    except Exception:  # keep going, so the summary is still printed
+        return None
 
 
 # Suite: auth -----------------------------------------------------------------
@@ -499,7 +519,7 @@ def call(ctx, method, path, expected, what, body=None, token=None):
 
 def create_feature_account(ctx):
     """Signs up, verifies and logs in the second throwaway account, the way the auth suite does."""
-    body = {"name": "Feature Tester", "email": ctx.feature_email, "password": TEST_PASSWORD}
+    body = {"name": FEATURE_FULL_NAME, "email": ctx.feature_email, "password": TEST_PASSWORD}
     call(ctx, "POST", "/api/auth/signup", 201, "signup", body)
     email = ctx.feature_email
     pattern = rf"Verification code for {re.escape(email)}: (\d{{6}})\b"
@@ -509,17 +529,7 @@ def create_feature_account(ctx):
     reply = call(ctx, "POST", "/api/auth/verify-email", 200, "verify", verify)
     check(reply.get("token"), "verify didn't return a token")
     ctx.feature_token = reply["token"]
-
-
-def delete_feature_account(ctx):
-    """Deletes the second account and everything it owns. Safe to call after it is already gone."""
-    if not ctx.feature_token:
-        return
-    body = {"password": TEST_PASSWORD}
-    try:
-        http(ctx, "DELETE", "/api/users/me", body, ctx.feature_token)
-    except Exception:  # the server may be gone; the account row is removed by delete_test_users
-        pass
+    ctx.feature_user_id = reply["user"]["_id"]
 
 
 def find_plan_slot(ctx):
@@ -717,7 +727,7 @@ def _(ctx):
     call(ctx, "PUT", like_path, 401, "like without a token")
 
 
-@features("deleting the account removes its update, like and plan from the public views")
+@features("deleting the account anonymizes its update and cancels its plan")
 def _(ctx):
     token = ctx.feature_token
     # The earlier update is liked again, so the account owns a post, a like and a plan
@@ -730,9 +740,21 @@ def _(ctx):
     password = {"password": TEST_PASSWORD}
     call(ctx, "DELETE", "/api/users/me", 204, "delete account", password, token)
     ctx.feature_token = None
-    check(find_update(ctx) is None, "the deleted account's update is still listed")
+    ctx.feature_account_deleted = True
+    post = find_update(ctx)
+    check(post, "the deleted account's update disappeared instead of being anonymized")
+    shown = post["authorName"]
+    check(shown == DELETED_AUTHOR, f"author shown as {shown!r}, expected {DELETED_AUTHOR!r}")
+    check(post["likeCount"] == 1, f"the like was lost: {post['likeCount']} like(s)")
+    room_json = json.dumps(call(ctx, "GET", f"/api/discussions/room/{ctx.room_id}", 200, "room"))
+    for secret in (FEATURE_FULL_NAME, ctx.feature_email):
+        check(secret not in room_json, f"{secret!r} is still in the room's discussion")
     count_after = planned_count(ctx, ctx.slot)
     check(count_after == count_before, f"planned count is {count_after}, expected {count_before}")
+
+    # The anonymized data would stay in the real database, so remove it now the checks are done
+    ctx.purged = purge_test_data("post", ctx.post_id)
+    check(ctx.purged is not None, "could not purge the anonymized test data")
 
 
 # Runner ----------------------------------------------------------------------
@@ -815,6 +837,9 @@ def main():
         email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
         feature_email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
         feature_token=None,
+        feature_user_id=None,
+        feature_account_deleted=False,
+        purged=None,
         verbose=args.verbose,
         command_logs=[],
     )
@@ -832,8 +857,12 @@ def main():
     try:
         counts = run_suites(ctx, names)
     finally:
-        # Removes the features account's updates, likes and plans too, even if a test failed
-        delete_feature_account(ctx)
+        # Removes the features account's data too, even if a test failed. An account that was
+        # never deleted through the API is purged by id, so it leaves nothing to anonymize.
+        if ctx.feature_user_id and not ctx.feature_account_deleted:
+            ctx.purged = purge_test_data("user", ctx.feature_user_id)
+        elif ctx.feature_account_deleted and ctx.purged is None:
+            ctx.purged = purge_test_data("post", ctx.post_id)
         ctx.server.stop()
         deleted = delete_test_users()
 
@@ -843,6 +872,8 @@ def main():
             print(f"\n{Style.bold('$ ' + command)}\n{Style.dim(chr(10).join('  ' + l for l in output.splitlines()))}")
 
     cleanup = "could not remove test accounts" if deleted is None else f"removed {deleted} test account(s)"
+    if ctx.feature_user_id:
+        cleanup += ", purged test data" if ctx.purged is not None else ", could not purge test data"
     summary = [Style.green(f"{counts['passed']} passed")]
     if counts["failed"]:
         summary.append(Style.red(f"{counts['failed']} failed"))

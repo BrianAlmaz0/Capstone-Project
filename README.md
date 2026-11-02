@@ -230,7 +230,14 @@ search, check-ins and study plans.
     | `resend-code` | 10 per day | 30 per hour |
 
     The counts are kept in memory, so restarting the server resets them.
-  - **Deleting an account deletes everything the student created:** their room updates (and the likes and reports on them), the likes and reports they made, their study plans and their check-in. The account itself goes last, so if a step fails the student can simply try again.
+  - **Deleting an account anonymizes what the student created.** Their room updates (with the
+    likes on them), the likes and reports they made, their study plans and their check-in stay,
+    but under a random id like `deleted-1a2b3c4d5e6f7a8b` with no name or email, and updates show
+    the author as "Deleted student". Upcoming plans are cancelled and the check-in is ended, so
+    they stop counting in any room. The account itself goes last, so if a step fails the
+    student can simply try again. For accounts deleted before this existed, run
+    `npm run anonymize:deleted` in `backend/`: it only prints counts (a dry run) until you add
+    `-- --apply`.
 - **Public reads are limited per IP** to 1,000 a minute, and only `GET` requests count
   (`publicReadLimiter` in `backend/middleware/rateLimit.js`). It is generous because every open page
   checks the check-in counts every 15 seconds and campus Wi-Fi shares IPs. A blocked request gets a
@@ -487,7 +494,8 @@ run dev`. It then checks three things:
    T.", edits it without an end time and checks the end time stays, likes and unlikes it, reads with
    a bad token (still `200`), and checks that an unknown path under `/api/discussions` is `404` and
    a write without a login is `401`. Last, it deletes the account and checks, through the public
-   APIs, that its update and planned session are gone.
+   APIs, that its update is still listed as "Deleted student" with no name or email in the
+   response, and that its planned session no longer counts.
 
 Each test prints ✓ or ✗. If a test fails, the tests after it in the same group are skipped, and the command exits with an error.
 
@@ -499,8 +507,10 @@ Each test prints ✓ or ✗. If a test fails, the tests after it in the same gro
 | `npm test -- --list` | Lists the tests without running them |
 
 The tests use the real database in `.env`. They create two throwaway accounts
-(`hssf-test-...@myhunter.cuny.edu`, one for `auth` and one for `features`) and delete them at the
-end, even when a test fails, and they reload rooms and sections the same way the seed scripts do.
+(`hssf-test-...@myhunter.cuny.edu`, one for `auth` and one for `features`). At the end, even when
+a test fails, they delete both accounts and purge the data the `features` account left behind
+(its update, like, plan and check-in, which account deletion only anonymizes). They also reload
+rooms and sections the same way the seed scripts do.
 
 ### Linting
 
