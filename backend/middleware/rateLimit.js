@@ -48,6 +48,17 @@ function limiter({ windowMs, limit }, options = {}) {
   });
 }
 
+// One limit for every public read, per IP. It is generous on purpose: every open page polls the
+// check-in counts every 15 seconds, and students on campus Wi-Fi can share a single IP address.
+export const publicReadLimiter = rateLimit({
+  windowMs: MINUTE,
+  limit: 1000,
+  skip: (req) => req.method !== 'GET',
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a minute and try again.' },
+});
+
 // Creates a fresh set of limits. Called once, when the auth routes are set up.
 export function createAuthLimits() {
   // A wrong password is a 401. A 403 (right password, email not verified yet) isn't counted.

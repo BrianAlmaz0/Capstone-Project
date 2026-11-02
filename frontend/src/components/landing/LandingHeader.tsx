@@ -23,12 +23,10 @@ function LandingHeader() {
 
   return (
     <header className="landing-header">
+      <a className="skip-link" href="#landing-content">Skip to main content</a>
       <div className="landing-wrap landing-header__inner">
         <a className="landing-brand" href="#top" onClick={closeMenu}>
-          <span className="landing-brand__mark" aria-hidden="true">
-            H
-          </span>
-          <span className="landing-brand__name">Hunter Study Space Finder</span>
+          <span className="service-wordmark"><strong>Hunter College</strong><span>Study Space Finder</span></span>
         </a>
 
         <button

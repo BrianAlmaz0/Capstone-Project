@@ -1,0 +1,79 @@
+// The one way the frontend calls the backend. In development, Vite forwards /api to the backend
+// (vite.config.ts).
+
+// Thrown for any reply that isn't OK, and when the server can't be reached (status 0).
+// `message` is the backend's { error } text, ready to show to the student.
+export class ApiError extends Error {
+  readonly status: number
+  readonly body: Record<string, unknown>
+
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.body = body
+  }
+}
+
+export type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  token?: string | null
+}
+
+const UNEXPECTED_REPLY = 'The server sent a reply we could not read. Try again in a moment.'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Resolves to undefined when the reply has no body (for example 204 No Content).
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T | undefined> {
+  const headers: Record<string, string> = {}
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.token) headers.Authorization = `Bearer ${options.token}`
+
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    })
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.")
+  }
+
+  const text = await response.text()
+  let parsed: unknown
+  let readable = true
+  try {
+    parsed = text ? JSON.parse(text) : undefined
+  } catch {
+    // Not JSON (for example a gateway error page): handled below by the status code
+    readable = false
+  }
+  const body = isRecord(parsed) ? parsed : {}
+
+  if (!response.ok) {
+    const message =
+      typeof body.error === 'string'
+        ? body.error
+        : response.status >= 500
+          ? 'The server had a problem. Try again in a moment.'
+          : `Request failed (${response.status}).`
+    throw new ApiError(response.status, message, body)
+  }
+  if (!readable) throw new ApiError(response.status, UNEXPECTED_REPLY)
+  return parsed as T | undefined
+}
+
+// For routes that always reply with a body: an empty reply is reported, not passed on.
+export async function apiRequestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const reply = await apiRequest<T>(path, options)
+  if (reply === undefined) throw new ApiError(200, UNEXPECTED_REPLY)
+  return reply
+}

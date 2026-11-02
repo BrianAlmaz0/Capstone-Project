@@ -1,3 +1,4 @@
+import { apiRequestJson } from './request'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult, RoomScheduleEntry } from '../types/room'
 
@@ -40,18 +41,8 @@ export type AvailabilitySearchResult = {
   metadata: ScheduleMetadata
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
-  const body = await response.json().catch(() => null)
-
-  if (!response.ok) {
-    throw new Error(body?.error ?? 'The schedule service did not respond.')
-  }
-  return body as T
-}
-
 export function fetchAvailabilityFilters(): Promise<AvailabilityFilters> {
-  return getJson('/api/availability/filters')
+  return apiRequestJson('/api/availability/filters')
 }
 
 export async function fetchAvailableRooms(query: {
@@ -67,7 +58,7 @@ export async function fetchAvailableRooms(query: {
   if (query.floor) params.set('floor', query.floor)
   if (query.time) params.set('time', query.time)
 
-  const response = await getJson<{
+  const response = await apiRequestJson<{
     results: ApiAvailabilityResult[]
     metadata: ScheduleMetadata
   }>(`/api/availability?${params}`)

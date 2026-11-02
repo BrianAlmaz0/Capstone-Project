@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../../data/mockRooms'
-import { classifyRoomQuery, listedFloors, validateSearch } from '../../utils/search'
+import { MOCK_ROOM_RESULTS } from '../fixtures/rooms'
+import { classifyRoomQuery, defaultSearchMoment, listedFloors, validateSearch } from '../../utils/search'
 
 const allowed = {
   buildings: ['North Building', 'West Building', 'Thomas Hunter Hall'],
@@ -9,12 +9,13 @@ const allowed = {
 }
 
 describe('search validation', () => {
-  it('requires a building and day but allows an empty time', () => {
+  it('requires a building, day, and time', () => {
     expect(
       validateSearch({ building: '', day: '', time: '', floor: '' }, { ...allowed, floors: [] }),
     ).toEqual({
       building: 'Please select a building.',
       day: 'Please select a day.',
+      time: 'Please choose a time.',
     })
   })
 
@@ -45,6 +46,28 @@ describe('search validation', () => {
         allowed,
       ),
     ).toEqual({})
+  })
+
+  it('only allows searches from 7:00 AM until 11:00 PM', () => {
+    const base = { building: 'North Building', day: 'monday', floor: '' }
+    expect(validateSearch({ ...base, time: '06:59' }, allowed).time).toMatch(/7:00 AM/)
+    expect(validateSearch({ ...base, time: '07:00' }, allowed)).toEqual({})
+    expect(validateSearch({ ...base, time: '22:59' }, allowed)).toEqual({})
+    expect(validateSearch({ ...base, time: '23:00' }, allowed).time).toMatch(/10:59 PM/)
+  })
+})
+
+describe('default search moment', () => {
+  it('uses 7:00 AM today before opening', () => {
+    expect(defaultSearchMoment(new Date('2026-11-02T10:30:00Z'))).toMatchObject({ day: 'monday', time: '07:00', adjustment: 'before-open' })
+  })
+
+  it('uses the current New York time during search hours', () => {
+    expect(defaultSearchMoment(new Date('2026-11-02T19:27:00Z'))).toMatchObject({ day: 'monday', time: '14:27', adjustment: null })
+  })
+
+  it('moves to the following day at 7:00 AM after closing', () => {
+    expect(defaultSearchMoment(new Date('2026-11-03T04:15:00Z'))).toMatchObject({ day: 'tuesday', dayLabel: 'Tuesday', time: '07:00', adjustment: 'after-close' })
   })
 })
 

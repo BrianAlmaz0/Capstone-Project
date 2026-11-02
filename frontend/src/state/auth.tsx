@@ -7,11 +7,13 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, getMe, type PublicUser } from '../api/auth'
+import { getMe, type PublicUser } from '../api/auth'
+import { ApiError } from '../api/request'
 
 const TOKEN_KEY = 'auth_token'
 
 type AuthContextValue = {
+  token: string | null
   user: PublicUser | null
   // True while a saved token is being checked with the backend after a page load
   isRestoring: boolean
@@ -45,6 +47,7 @@ function storeToken(token: string | null) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState(readStoredToken)
   const [user, setUser] = useState<PublicUser | null>(null)
   const [isRestoring, setIsRestoring] = useState(() => readStoredToken() !== null)
   const [pendingPassword, setPendingPassword] = useState<AuthContextValue['pendingPassword']>(null)
@@ -64,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Any other failure (such as the server being down) keeps the token for next time.
         if (error instanceof ApiError && (error.status === 401 || error.status === 404)) {
           storeToken(null)
+          if (!cancelled) setToken(null)
         }
       })
       .finally(() => {
@@ -76,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = useCallback((signedInUser: PublicUser, token: string) => {
+    setToken(token)
     storeToken(token)
     setUser(signedInUser)
     setIsRestoring(false)
@@ -84,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Tokens aren't tracked by the server, so logging out just forgets the token
   const signOut = useCallback(() => {
+    setToken(null)
     storeToken(null)
     setUser(null)
     setPendingPassword(null)
@@ -94,8 +100,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, isRestoring, signIn, signOut, pendingPassword, rememberPassword }),
-    [user, isRestoring, signIn, signOut, pendingPassword, rememberPassword],
+    () => ({
+      user,
+      token,
+      isRestoring,
+      signIn,
+      signOut,
+      pendingPassword,
+      rememberPassword,
+    }),
+    [
+      user,
+      token,
+      isRestoring,
+      signIn,
+      signOut,
+      pendingPassword,
+      rememberPassword,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

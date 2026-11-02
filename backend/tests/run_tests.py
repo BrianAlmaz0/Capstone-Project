@@ -7,15 +7,15 @@ runs both seed scripts twice and checks the database has no duplicates.
 
 Usage (from backend/):
     npm test                         # everything
-    npm test -- --only auth          # one suite: auth or seeds
+    npm test -- --only auth          # one suite: auth, seeds or features
     npm test -- -v                   # also print the server log and seed output
     npm test -- --list               # list the tests without running them
 
 Needs Node and backend/.env (the same settings `npm run dev` uses). Only the
 Python standard library is used, so there is nothing to install.
 
-It runs against the real database: it creates one test account
-(hssf-test-<random>@myhunter.cuny.edu) and deletes it at the end, and it
+It runs against the real database: it creates two test accounts
+(hssf-test-<random>@myhunter.cuny.edu) and deletes them at the end, and it
 reloads rooms and sections from web-scraper/data/, the same as running the seeds by hand.
 """
 
@@ -30,10 +30,13 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 BACKEND = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND.parent / "web-scraper" / "data"  # the scraper's output, which the seed scripts load
@@ -48,6 +51,14 @@ LOGIN_FAILURES_ALLOWED = 10  # must match LIMITS.loginPerEmail in middleware/rat
 
 SERVER_START_TIMEOUT = 20  # seconds
 CODE_TIMEOUT = 5  # seconds to wait for the verification code to be printed
+
+NEW_YORK = ZoneInfo("America/New_York")  # check-in and plan hours are New York time
+PLAN_ROOMS_TO_TRY = 25  # how many rooms to search for a free slot to plan
+PLAN_DAYS_AHEAD = (1, 2, 3, 4, 5, 6)  # plans may start within the next 7 calendar days
+PLAN_TIMES = ("09:00", "11:30", "14:00", "16:30", "19:00")
+PLAN_MINUTES = 15  # the shortest plan allowed
+FEATURE_FULL_NAME = "Feature Tester"  # the second account's name, which must not outlive it
+DELETED_AUTHOR = "Deleted student"  # what an anonymized post shows as its author
 
 
 # Output ----------------------------------------------------------------------
@@ -220,6 +231,24 @@ def delete_test_users():
     if result.returncode != 0:
         return None
     return json.loads(result.stdout)["deleted"]
+
+
+def purge_test_data(kind, owner_id):
+    """Hard-deletes the data of one test account. Returns the counts, or None if it failed."""
+    try:
+        result = subprocess.run(
+            ["node", "--env-file-if-exists=.env", "tests/db_inspect.mjs", "purge-test-data",
+             kind, owner_id],
+            cwd=BACKEND,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if result.returncode != 0:
+            return None
+        return json.loads(result.stdout)["purged"]
+    except Exception:  # keep going, so the summary is still printed
+        return None
 
 
 # Suite: auth -----------------------------------------------------------------
@@ -475,6 +504,259 @@ def _(ctx):
     check(orphans == 0, f"{orphans} roomId values don't match any room")
 
 
+# Suite: features -------------------------------------------------------------
+
+CHECKIN = "/api/checkins/mine"
+PLANS = "/api/plans/mine"
+
+features = suite("features", "Features: check-ins, plans, room updates, account cleanup")
+
+
+def call(ctx, method, path, expected, what, body=None, token=None):
+    """Sends a request and fails the test unless it gets the expected status. Returns the body."""
+    return expect_status(http(ctx, method, path, body, token), expected, what)
+
+
+def create_feature_account(ctx):
+    """Signs up, verifies and logs in the second throwaway account, the way the auth suite does."""
+    body = {"name": FEATURE_FULL_NAME, "email": ctx.feature_email, "password": TEST_PASSWORD}
+    call(ctx, "POST", "/api/auth/signup", 201, "signup", body)
+    email = ctx.feature_email
+    pattern = rf"Verification code for {re.escape(email)}: (\d{{6}})\b"
+    match = ctx.server.wait_for(pattern, CODE_TIMEOUT)
+    check(match, f"no code for {email} appeared in the server output")
+    verify = {"email": ctx.feature_email, "code": match.group(1), "password": TEST_PASSWORD}
+    reply = call(ctx, "POST", "/api/auth/verify-email", 200, "verify", verify)
+    check(reply.get("token"), "verify didn't return a token")
+    ctx.feature_token = reply["token"]
+    ctx.feature_user_id = reply["user"]["_id"]
+
+
+def find_plan_slot(ctx):
+    """Finds a room and a future start with PLAN_MINUTES free. Returns None if none."""
+    today = datetime.now(NEW_YORK).date()
+    for room in ctx.rooms[:PLAN_ROOMS_TO_TRY]:
+        for days in PLAN_DAYS_AHEAD:
+            date = (today + timedelta(days=days)).isoformat()
+            for time_of_day in PLAN_TIMES:
+                path = f"/api/plans/window/{room['_id']}?date={date}&time={time_of_day}"
+                status, window = http(ctx, "GET", path)
+                if status == 200 and window["maxMinutes"] >= PLAN_MINUTES:
+                    starts_at = window["startsAt"]
+                    return SimpleNamespace(
+                        room_id=room["_id"], date=date, time=time_of_day, starts_at=starts_at
+                    )
+    return None
+
+
+def planned_count(ctx, slot):
+    path = f"/api/plans/room/{slot.room_id}/count?at={urllib.parse.quote(slot.starts_at)}"
+    return expect_status(http(ctx, "GET", path), 200, "planned count")["count"]
+
+
+def plan_body(slot):
+    return {
+        "roomId": slot.room_id,
+        "date": slot.date,
+        "time": slot.time,
+        "durationMinutes": PLAN_MINUTES,
+    }
+
+
+def room_updates(ctx, room_id, token=None):
+    path = f"/api/discussions/room/{room_id}?period=today"
+    return expect_status(http(ctx, "GET", path, token=token), 200, "list room updates")["items"]
+
+
+def find_update(ctx, token=None):
+    items = room_updates(ctx, ctx.room_id, token)
+    return next((item for item in items if item["_id"] == ctx.post_id), None)
+
+
+@features("a second throwaway account is created and logged in")
+def _(ctx):
+    create_feature_account(ctx)
+    ctx.rooms = expect_status(http(ctx, "GET", "/api/rooms"), 200, "GET /api/rooms")
+    check(ctx.rooms, "the database has no rooms")
+    return ctx.feature_email
+
+
+@features("check-in window: reports whether the room is open and free")
+def _(ctx):
+    # Prefer a room that is free right now, so the check-in below can actually happen
+    for room in ctx.rooms:
+        path = f"/api/checkins/window/{room['_id']}"
+        window = call(ctx, "GET", path, 200, "check-in window")
+        for key in ("maxMinutes", "isOccupied", "isClosed"):
+            check(key in window, f"window is missing {key}: {json.dumps(window)}")
+        if window["maxMinutes"] > 0:
+            break
+    ctx.room_id, ctx.checkin_window = room["_id"], window
+    call(ctx, "GET", "/api/checkins/window/not-a-room", 400, "window for an unknown room")
+    return "closed now" if window["isClosed"] else f"{window['maxMinutes']} min free"
+
+
+@features("check-in: refused when closed or blocked, otherwise works and shows up")
+def _(ctx):
+    window, room_id, token = ctx.checkin_window, ctx.room_id, ctx.feature_token
+    body = {"roomId": room_id, "durationMinutes": 1}
+    if window["isClosed"]:
+        reply = call(ctx, "PUT", CHECKIN, 409, "check in while closed", body, token)
+        check(reply.get("code") == "CLOSED", f"expected code CLOSED: {json.dumps(reply)}")
+        return "closed: refused with CLOSED"
+    if window["maxMinutes"] == 0:
+        call(ctx, "PUT", CHECKIN, 409, "check in to a blocked room", body, token)
+        return "a class blocks the room: refused"
+
+    reply = call(ctx, "PUT", CHECKIN, 200, "check in", body, token)
+    check(reply.get("roomId") == room_id, f"check-in is for room {reply.get('roomId')!r}")
+    mine = call(ctx, "GET", CHECKIN, 200, "GET /mine", token=token)
+    check(mine and mine["roomId"] == room_id, f"/mine returned {json.dumps(mine)}")
+    counts = expect_status(http(ctx, "GET", "/api/checkins/counts"), 200, "GET /counts")
+    in_room = counts.get(room_id, 0)
+    check(in_room >= 1, f"/counts shows {in_room} check-ins for the room, expected at least 1")
+    call(ctx, "DELETE", CHECKIN, 204, "check out", token=token)
+    mine = call(ctx, "GET", CHECKIN, 200, "GET /mine after check-out", token=token)
+    check(mine is None, f"/mine still shows a stay after check-out: {json.dumps(mine)}")
+    return "checked in, counted, checked out"
+
+
+@features("check-in needs a login")
+def _(ctx):
+    body = {"roomId": ctx.room_id, "durationMinutes": 1}
+    call(ctx, "PUT", CHECKIN, 401, "check in without a token", body)
+
+
+@features("plans: a free future slot exists")
+def _(ctx):
+    ctx.slot = find_plan_slot(ctx)
+    check(ctx.slot, "no free slot found in the next 7 days; raise PLAN_ROOMS_TO_TRY")
+    return f"{ctx.slot.date} {ctx.slot.time} in {ctx.slot.room_id}"
+
+
+@features("plans: a plan is created and appears in /mine and the room count")
+def _(ctx):
+    token = ctx.feature_token
+    ctx.count_before = planned_count(ctx, ctx.slot)
+    plan = call(ctx, "POST", PLANS, 201, "create plan", plan_body(ctx.slot), token)
+    ctx.plan_id = plan["id"]
+    mine = call(ctx, "GET", PLANS, 200, "GET /mine", token=token)
+    check(any(item["id"] == ctx.plan_id for item in mine), "the new plan is not in /mine")
+    count = planned_count(ctx, ctx.slot)
+    expected = ctx.count_before + 1
+    check(count == expected, f"planned count is {count}, expected {expected}")
+
+
+@features("plans: an overlapping plan is refused")
+def _(ctx):
+    response = http(ctx, "POST", PLANS, plan_body(ctx.slot), ctx.feature_token)
+    reply = expect_status(response, 409, "overlapping plan")
+    code = reply.get("code")
+    check(code == "OVERLAPPING_PLAN", f"expected OVERLAPPING_PLAN, got {code!r}")
+
+
+@features("plans: cancelling removes it from /mine and the room count")
+def _(ctx):
+    token = ctx.feature_token
+    call(ctx, "DELETE", f"/api/plans/mine/{ctx.plan_id}", 204, "cancel plan", token=token)
+    mine = call(ctx, "GET", PLANS, 200, "GET /mine", token=token)
+    still_listed = any(item["id"] == ctx.plan_id for item in mine)
+    check(not still_listed, "the cancelled plan is still in /mine")
+    count = planned_count(ctx, ctx.slot)
+    check(count == ctx.count_before, f"planned count is {count}, expected {ctx.count_before}")
+
+
+@features("plans: creating one needs a login")
+def _(ctx):
+    call(ctx, "POST", PLANS, 401, "plan without a token", plan_body(ctx.slot))
+
+
+@features("room updates: a post lists with first name and last initial only")
+def _(ctx):
+    until = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    body = {"category": "general", "text": "hssf test update", "relevantUntil": until}
+    response = http(ctx, "POST", f"/api/discussions/room/{ctx.room_id}", body, ctx.feature_token)
+    ctx.post_id = expect_status(response, 201, "post an update")["id"]
+    post = find_update(ctx)
+    check(post, "the new update is not listed")
+    shown = post["authorName"]
+    check(shown == "Feature T.", f"author shown as {shown!r}, expected 'Feature T.'")
+    check("Tester" not in json.dumps(post), "the full last name leaked into the response")
+
+
+@features("room updates: editing without relevantUntil keeps the end time")
+def _(ctx):
+    before = find_update(ctx)
+    check(before["relevantUntil"], "the update has no end time to keep")
+    edit = {"category": "general", "text": "hssf test update (edited)"}
+    path = f"/api/discussions/post/{ctx.post_id}"
+    expect_status(http(ctx, "PATCH", path, edit, ctx.feature_token), 204, "edit the update")
+    after = find_update(ctx)
+    check(after["text"] == edit["text"], f"text is {after['text']!r}")
+    check(after["editedAt"], "editedAt was not set")
+    kept = after["relevantUntil"] == before["relevantUntil"]
+    check(kept, "the edit changed or cleared the end time")
+
+
+@features("room updates: like and unlike")
+def _(ctx):
+    token = ctx.feature_token
+    path = f"/api/discussions/post/{ctx.post_id}/like"
+    expect_status(http(ctx, "PUT", path, token=token), 204, "like")
+    liked = find_update(ctx, token)
+    check(liked["likeCount"] == 1 and liked["liked"] is True, f"after liking: {liked}")
+    check(find_update(ctx)["liked"] is False, "a reader without a login sees the post as liked")
+    expect_status(http(ctx, "DELETE", path, token=token), 204, "unlike")
+    unliked = find_update(ctx, token)
+    check(unliked["likeCount"] == 0 and unliked["liked"] is False, "the like was not removed")
+
+
+@features("room updates: reading with an invalid token still works")
+def _(ctx):
+    listed = find_update(ctx, "not-a-real-token")
+    check(listed, "the update is not listed for a reader with a bad token")
+
+
+@features("room updates: unknown paths are 404 and writes need a login")
+def _(ctx):
+    call(ctx, "GET", "/api/discussions/nothing-here", 404, "unknown discussions path")
+    body = {"category": "general", "text": "no login"}
+    room_path = f"/api/discussions/room/{ctx.room_id}"
+    call(ctx, "POST", room_path, 401, "post without a token", body)
+    like_path = f"/api/discussions/post/{ctx.post_id}/like"
+    call(ctx, "PUT", like_path, 401, "like without a token")
+
+
+@features("deleting the account anonymizes its update and cancels its plan")
+def _(ctx):
+    token = ctx.feature_token
+    # The earlier update is liked again, so the account owns a post, a like and a plan
+    like_path = f"/api/discussions/post/{ctx.post_id}/like"
+    call(ctx, "PUT", like_path, 204, "like", token=token)
+    count_before = planned_count(ctx, ctx.slot)
+    call(ctx, "POST", PLANS, 201, "create plan", plan_body(ctx.slot), token)
+    check(planned_count(ctx, ctx.slot) == count_before + 1, "the plan was not counted")
+
+    password = {"password": TEST_PASSWORD}
+    call(ctx, "DELETE", "/api/users/me", 204, "delete account", password, token)
+    ctx.feature_token = None
+    ctx.feature_account_deleted = True
+    post = find_update(ctx)
+    check(post, "the deleted account's update disappeared instead of being anonymized")
+    shown = post["authorName"]
+    check(shown == DELETED_AUTHOR, f"author shown as {shown!r}, expected {DELETED_AUTHOR!r}")
+    check(post["likeCount"] == 1, f"the like was lost: {post['likeCount']} like(s)")
+    room_json = json.dumps(call(ctx, "GET", f"/api/discussions/room/{ctx.room_id}", 200, "room"))
+    for secret in (FEATURE_FULL_NAME, ctx.feature_email):
+        check(secret not in room_json, f"{secret!r} is still in the room's discussion")
+    count_after = planned_count(ctx, ctx.slot)
+    check(count_after == count_before, f"planned count is {count_after}, expected {count_before}")
+
+    # The anonymized data would stay in the real database, so remove it now the checks are done
+    ctx.purged = purge_test_data("post", ctx.post_id)
+    check(ctx.purged is not None, "could not purge the anonymized test data")
+
+
 # Runner ----------------------------------------------------------------------
 
 
@@ -553,6 +835,11 @@ def main():
     ctx = SimpleNamespace(
         server=Server(args.port),
         email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
+        feature_email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
+        feature_token=None,
+        feature_user_id=None,
+        feature_account_deleted=False,
+        purged=None,
         verbose=args.verbose,
         command_logs=[],
     )
@@ -570,6 +857,12 @@ def main():
     try:
         counts = run_suites(ctx, names)
     finally:
+        # Removes the features account's data too, even if a test failed. An account that was
+        # never deleted through the API is purged by id, so it leaves nothing to anonymize.
+        if ctx.feature_user_id and not ctx.feature_account_deleted:
+            ctx.purged = purge_test_data("user", ctx.feature_user_id)
+        elif ctx.feature_account_deleted and ctx.purged is None:
+            ctx.purged = purge_test_data("post", ctx.post_id)
         ctx.server.stop()
         deleted = delete_test_users()
 
@@ -579,6 +872,8 @@ def main():
             print(f"\n{Style.bold('$ ' + command)}\n{Style.dim(chr(10).join('  ' + l for l in output.splitlines()))}")
 
     cleanup = "could not remove test accounts" if deleted is None else f"removed {deleted} test account(s)"
+    if ctx.feature_user_id:
+        cleanup += ", purged test data" if ctx.purged is not None else ", could not purge test data"
     summary = [Style.green(f"{counts['passed']} passed")]
     if counts["failed"]:
         summary.append(Style.red(f"{counts['failed']} failed"))

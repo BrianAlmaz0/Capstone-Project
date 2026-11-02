@@ -26,9 +26,6 @@ function LandingFooter() {
         </nav>
       </div>
       <div className="landing-wrap">
-        <p className="landing-footer__disclaimer">
-          An independent student capstone project developed for Hunter College.
-        </p>
       </div>
     </footer>
   )

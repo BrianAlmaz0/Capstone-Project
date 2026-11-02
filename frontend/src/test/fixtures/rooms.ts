@@ -1,6 +1,6 @@
-import type { RoomResult } from '../types/room'
+import type { RoomResult } from '../../types/room'
 
-// Frontend development examples only; these are not Hunter inventory or live availability.
+// Test data only; these are not Hunter inventory or live availability.
 export const MOCK_ROOM_RESULTS: readonly RoomResult[] = [
   {
     id: 'n-201',
@@ -32,7 +32,3 @@ export const MOCK_ROOM_RESULTS: readonly RoomResult[] = [
     capacity: 18,
   },
 ]
-
-export function getRoomById(roomId: string): RoomResult | undefined {
-  return MOCK_ROOM_RESULTS.find((room) => room.id === roomId)
-}

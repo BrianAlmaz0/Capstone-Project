@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import AvailabilitySummary, {
+import AvailabilitySummary from '../../components/AvailabilitySummary'
+import {
   availabilityStatusClass,
   availabilityStatusLabel,
   availabilityToneClass,
-} from '../../components/AvailabilitySummary'
+} from '../../utils/availabilityStatus'
 
 describe('availability display', () => {
   it('shows duration and the next class when both are provided', () => {

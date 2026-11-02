@@ -4,6 +4,7 @@ import {
   AvailabilityError,
   createAvailabilityEngine,
 } from '../../web-scraper/lib/availability-engine.js';
+import { CLOSE_MINUTES, OPEN_MINUTES, minutesFromTime } from '../services/new-york-time.js';
 
 const DATA_DIRECTORY = new URL('../../web-scraper/data/', import.meta.url);
 const DAYS = [
@@ -20,13 +21,23 @@ function readDataFile(name) {
   return JSON.parse(readFileSync(new URL(name, DATA_DIRECTORY), 'utf8'));
 }
 
-const engine = createAvailabilityEngine({
+export const engine = createAvailabilityEngine({
   sections: readDataFile('hunter-all-subjects-schedule.json'),
   rooms: readDataFile('hunter-room-inventory.json'),
   summary: readDataFile('scrape-summary.json'),
 });
 const roomInventory = readDataFile('hunter-room-inventory.json');
 const filterOptions = engine.getFilterOptions();
+
+export function validateSearchHours(time) {
+  if (!/^\d{2}:\d{2}$/.test(String(time))) return;
+  const [hours, minutes] = String(time).split(':').map(Number);
+  if (hours > 23 || minutes > 59) return;
+  const totalMinutes = minutesFromTime(String(time));
+  if (totalMinutes < OPEN_MINUTES || totalMinutes >= CLOSE_MINUTES) {
+    throw new AvailabilityError('OUTSIDE_SEARCH_HOURS', 'time must be from 07:00 through 22:59');
+  }
+}
 
 function listRooms({ building, floor }) {
   if (typeof building !== 'string' || !filterOptions.buildings.includes(building)) {
@@ -67,6 +78,7 @@ export default function availabilityRouter() {
       if (!DAYS.some((day) => day.value === String(req.query.day).toLowerCase())) {
         throw new AvailabilityError('INVALID_DAY', 'day must be Monday-Sunday');
       }
+      if (req.query.time) validateSearchHours(req.query.time);
       const results = req.query.time
         ? engine.findAvailableRooms({
             day: req.query.day,
