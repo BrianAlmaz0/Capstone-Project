@@ -5,14 +5,17 @@
     node --env-file-if-exists=.env tests/db_inspect.mjs delete-test-users
     node --env-file-if-exists=.env tests/db_inspect.mjs purge-test-data post <postId>
     node --env-file-if-exists=.env tests/db_inspect.mjs purge-test-data user <userId>
+    node --env-file-if-exists=.env tests/db_inspect.mjs checkin-log user <userId>
 
   stats              counts and duplicate checks for `rooms` and `sections`
   delete-test-users  removes every account the test suite created (hssf-test-*@myhunter.cuny.edu)
   purge-test-data    hard-deletes everything one test account created (posts, likes, reports,
-                     plans, check-in). The owner is named by:
+                     plans, check-in and its log). The owner is named by:
                        post <postId>  a test post whose author was anonymized (deleted-...)
                        user <userId>  an existing account whose email matches the test emails
                      Anything else is refused, so real data can't be purged by mistake.
+  checkin-log        read-only: prints { rows } with the check-in log rows of a test account
+                     (user <userId>); refused unless its email matches the test emails
 */
 
 import { MongoClient, ObjectId } from 'mongodb';
@@ -98,14 +101,28 @@ async function purgeTestData(db, kind, id) {
     roomUpdates: await deleteFrom('roomUpdates', { authorId: ownerId }),
     plannedSessions: await deleteFrom('plannedSessions', byOwner),
     checkins: await deleteFrom('checkins', { _id: ownerId }),
+    checkinLog: await deleteFrom('checkinLog', byOwner),
   };
   return { purged };
+}
+
+const LOG_FIELDS = { _id: 0, roomId: 1, startedAt: 1, endsAt: 1, leftEarlyAt: 1 };
+
+async function checkinLog(db, kind, id) {
+  if (kind !== 'user') throw new Error('Name the owner as: user <userId>');
+  const ownerId = await findTestOwnerId(db, kind, id);
+  const rows = await db.collection('checkinLog')
+    .find({ userId: ownerId }, { projection: LOG_FIELDS })
+    .sort({ startedAt: 1 })
+    .toArray();
+  return { rows };
 }
 
 const COMMANDS = {
   stats,
   'delete-test-users': deleteTestUsers,
   'purge-test-data': purgeTestData,
+  'checkin-log': checkinLog,
 };
 const command = COMMANDS[process.argv[2]];
 if (!command) {

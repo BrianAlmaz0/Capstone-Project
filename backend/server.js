@@ -46,6 +46,10 @@ async function createIndexes(db) {
 
   // Check-ins: find the ones that have ended.
   await db.collection('checkins').createIndex({ endsAt: 1 });
+
+  // Check-in log: the history of one room and of one student, newest first.
+  await db.collection('checkinLog').createIndex({ roomId: 1, startedAt: -1 });
+  await db.collection('checkinLog').createIndex({ userId: 1, startedAt: -1 });
 }
 
 async function start() {

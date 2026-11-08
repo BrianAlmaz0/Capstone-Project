@@ -1,8 +1,9 @@
 import { Router } from 'express';
+import { ObjectId } from 'mongodb';
 import { rateLimit } from 'express-rate-limit';
 import requireAuth from '../middleware/requireAuth.js';
 import { engine } from './availability.js';
-import { checkinWindow, validateDuration } from '../services/checkins.js';
+import { checkinUpdate, checkinWindow, validateDuration } from '../services/checkins.js';
 import { cleanRoomId } from '../utils.js';
 
 function publicCheckin(item) {
@@ -13,6 +14,8 @@ function publicCheckin(item) {
 export default function checkinsRouter(db) {
   const router = Router();
   const collection = db.collection('checkins');
+  // One row per stay, kept for good so a future admin view can show the history
+  const log = db.collection('checkinLog');
   const checkinWriteLimiter = rateLimit({
     windowMs: 60_000,
     limit: 20,
@@ -78,19 +81,25 @@ export default function checkinsRouter(db) {
       }
       validateDuration(durationMinutes, window.maxMinutes);
       // The user ID is the unique key. Concurrent requests cannot create two active stays.
+      const endsAt = new Date(now.getTime() + durationMinutes * 60000);
+      const newLogId = new ObjectId();
       const item = await collection.findOneAndUpdate(
         {
           _id: req.user.userId,
           $or: [{ roomId }, { endsAt: { $lte: now } }],
         },
-        {
-          $set: {
-            roomId,
-            endsAt: new Date(now.getTime() + durationMinutes * 60000),
-            startedAt: now,
-          },
-        },
+        checkinUpdate(roomId, now, endsAt, newLogId),
         { upsert: true, returnDocument: 'after' },
+      );
+      // One upsert for new stays and extensions: $setOnInsert keeps the original startedAt, and
+      // a row lost to a crash between the two writes is created again on the next check-in.
+      await log.updateOne(
+        { _id: item.logId },
+        {
+          $set: { endsAt },
+          $setOnInsert: { userId: req.user.userId, roomId, startedAt: now, leftEarlyAt: null },
+        },
+        { upsert: true },
       );
       res.json(publicCheckin(item));
     } catch (error) {
@@ -109,7 +118,16 @@ export default function checkinsRouter(db) {
 
   router.delete('/mine', checkinWriteLimiter, async (req, res, next) => {
     try {
-      await collection.updateOne({ _id: req.user.userId }, { $set: { endsAt: new Date() } });
+      const now = new Date();
+      // Only a live stay can be left, so leaving twice or after expiry rewrites no history
+      const ended = await collection.findOneAndUpdate(
+        { _id: req.user.userId, endsAt: { $gt: now } },
+        { $set: { endsAt: now } },
+        { returnDocument: 'before' },
+      );
+      if (ended?.logId) {
+        await log.updateOne({ _id: ended.logId }, { $set: { endsAt: now, leftEarlyAt: now } });
+      }
       res.status(204).end();
     } catch (error) {
       next(error);

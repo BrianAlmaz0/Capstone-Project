@@ -251,6 +251,20 @@ def purge_test_data(kind, owner_id):
         return None
 
 
+def checkin_log_rows(user_id):
+    """Reads the check-in log rows of a test account through db_inspect. Returns a list."""
+    result = subprocess.run(
+        ["node", "--env-file-if-exists=.env", "tests/db_inspect.mjs", "checkin-log", "user",
+         user_id],
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    check(result.returncode == 0, f"checkin-log failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)["rows"]
+
+
 # Suite: auth -----------------------------------------------------------------
 
 auth = suite("auth", "Accounts: sign up, verify, log in")
@@ -603,9 +617,11 @@ def _(ctx):
     if window["isClosed"]:
         reply = call(ctx, "PUT", CHECKIN, 409, "check in while closed", body, token)
         check(reply.get("code") == "CLOSED", f"expected code CLOSED: {json.dumps(reply)}")
+        check(not checkin_log_rows(ctx.feature_user_id), "a refused check-in was logged")
         return "closed: refused with CLOSED"
     if window["maxMinutes"] == 0:
         call(ctx, "PUT", CHECKIN, 409, "check in to a blocked room", body, token)
+        check(not checkin_log_rows(ctx.feature_user_id), "a refused check-in was logged")
         return "a class blocks the room: refused"
 
     reply = call(ctx, "PUT", CHECKIN, 200, "check in", body, token)
@@ -615,10 +631,24 @@ def _(ctx):
     counts = expect_status(http(ctx, "GET", "/api/checkins/counts"), 200, "GET /counts")
     in_room = counts.get(room_id, 0)
     check(in_room >= 1, f"/counts shows {in_room} check-ins for the room, expected at least 1")
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(len(rows) == 1, f"expected 1 log row for the room, found {len(rows)}")
+    check(rows[0]["leftEarlyAt"] is None, "the log row is marked left early before check-out")
+    # "Add time": the same room again extends the stay and its log row, not its start
+    started_at, ends_at = rows[0]["startedAt"], rows[0]["endsAt"]
+    longer = {"roomId": room_id, "durationMinutes": 2 if window["maxMinutes"] >= 2 else 1}
+    extended = call(ctx, "PUT", CHECKIN, 200, "add time", longer, token)
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(len(rows) == 1, f"add time left {len(rows)} log rows for the room, expected 1")
+    check(rows[0]["startedAt"] == started_at, "add time changed the log row's startedAt")
+    check(rows[0]["endsAt"] == extended["endsAt"], "the log row's endsAt is not the new end time")
+    check(rows[0]["endsAt"] != ends_at, "add time did not change the log row's endsAt")
     call(ctx, "DELETE", CHECKIN, 204, "check out", token=token)
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(rows[0]["leftEarlyAt"], "leftEarlyAt is not set on the log row after check-out")
     mine = call(ctx, "GET", CHECKIN, 200, "GET /mine after check-out", token=token)
     check(mine is None, f"/mine still shows a stay after check-out: {json.dumps(mine)}")
-    return "checked in, counted, checked out"
+    return "checked in, logged, counted, checked out"
 
 
 @features("check-in needs a login")

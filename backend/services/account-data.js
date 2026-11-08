@@ -55,14 +55,25 @@ export async function anonymizeUserData(db, userId, anonymousId) {
   );
   await plans.updateMany({ userId }, { $set: { userId: anonymousId } });
 
-  await moveCheckin(db.collection('checkins'), userId, anonymousId, now);
+  await db.collection('checkinLog').updateMany({ userId }, { $set: { userId: anonymousId } });
+
+  await moveCheckin(db, userId, anonymousId, now);
 }
 
 // A document's _id can't change, so the check-in is copied under the anonymous id and the
 // original removed. The copy is ended so it no longer counts as someone being in the room.
-async function moveCheckin(checkins, userId, anonymousId, now) {
+async function moveCheckin(db, userId, anonymousId, now) {
+  const checkins = db.collection('checkins');
   const checkin = await checkins.findOne({ _id: userId });
   if (!checkin) return;
+  // End the log row first: until the original is deleted a retry still sees the live stay and
+  // ends the row again, so a failure in between never leaves a future end time in the history.
+  if (checkin.endsAt > now && checkin.logId) {
+    await db.collection('checkinLog').updateOne(
+      { _id: checkin.logId },
+      { $set: { endsAt: now, leftEarlyAt: now } },
+    );
+  }
   const endsAt = checkin.endsAt < now ? checkin.endsAt : now;
   // Upsert, so a retry after a failure before the delete doesn't hit a duplicate key
   await checkins.replaceOne(

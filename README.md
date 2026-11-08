@@ -231,9 +231,10 @@ search, check-ins and study plans.
 
     The counts are kept in memory, so restarting the server resets them.
   - **Deleting an account anonymizes what the student created.** Their room updates (with the
-    likes on them), the likes and reports they made, their study plans and their check-in stay,
-    but under a random id like `deleted-1a2b3c4d5e6f7a8b` with no name or email, and updates show
-    the author as "Deleted student". Upcoming plans are cancelled and the check-in is ended, so
+    likes on them), the likes and reports they made, their study plans, their check-in and its
+    history (`checkinLog`) stay, but under a random id like `deleted-1a2b3c4d5e6f7a8b` with no
+    name or email, and updates show the author as "Deleted student". Upcoming plans are
+    cancelled and the check-in is ended, so
     they stop counting in any room. The account itself goes last, so if a step fails the
     student can simply try again. For accounts deleted before this existed, run
     `npm run anonymize:deleted` in `backend/`: it only prints counts (a dry run) until you add
@@ -436,6 +437,12 @@ checked in, and a logged-in student can check in for a while.
 - **One at a time.** A student has one active check-in. Checking in to another room means checking
   out first (`409`, `ALREADY_CHECKED_IN`). Checking in again to the same room changes the end time.
 - A check-in ends by itself at its end time. It is not a reservation.
+- **History.** The `checkins` collection only holds a student's current stay. Every stay is also
+  kept for good in `checkinLog`, one row per stay: `userId`, `roomId`, `startedAt`, `endsAt` (the
+  planned end) and `leftEarlyAt` (`null` unless the student checked out early). "Add time"
+  extends the same row (only `endsAt` changes, `startedAt` stays), and checking out early sets
+  `leftEarlyAt` and ends the row now. Rows are anonymized with the rest of a deleted account's
+  data. No API reads the log yet: it is for a future admin view.
 
 ### Study plans
 
@@ -473,7 +480,7 @@ Each part has its own tests. Run them inside that part's folder after `npm insta
 
 | Part | Command | What it checks | Also needs |
 |---|---|---|---|
-| Backend | `cd backend && npm test` | Runs the unit tests, then the end-to-end suite: accounts, both seed scripts, and check-ins, plans and room updates, against a real server and the real database | `backend/.env`, Python 3 |
+| Backend | `cd backend && npm test` | Runs the unit tests, then the end-to-end suite: accounts, both seed scripts, and check-ins (including adding time and the check-in log), plans and room updates, against a real server and the real database | `backend/.env`, Python 3 |
 | Backend unit tests | `cd backend && npm run test:unit` | Check-ins, study plans, room updates, availability routes, rate limits, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
 | Backend end-to-end tests | `cd backend && npm run test:e2e` | Only the end-to-end suite (`npm test -- --only features` runs one group) | `backend/.env`, Python 3 |
 | Web scraper | `cd web-scraper && npm test` | Reading CUNY's results pages, and the availability engine's rules (times, filters, error codes, the current dataset) | Nothing else: no browser or network |
@@ -509,8 +516,8 @@ Each test prints ✓ or ✗. If a test fails, the tests after it in the same gro
 The tests use the real database in `.env`. They create two throwaway accounts
 (`hssf-test-...@myhunter.cuny.edu`, one for `auth` and one for `features`). At the end, even when
 a test fails, they delete both accounts and purge the data the `features` account left behind
-(its update, like, plan and check-in, which account deletion only anonymizes). They also reload
-rooms and sections the same way the seed scripts do.
+(its update, like, plan, check-in and check-in log, which account deletion only anonymizes). They
+also reload rooms and sections the same way the seed scripts do.
 
 ### Linting
 
