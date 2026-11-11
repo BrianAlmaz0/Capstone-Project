@@ -10,6 +10,7 @@ import discussionsRouter from './routes/discussions.js';
 import plannedSessionsRouter from './routes/planned-sessions.js';
 import errorHandler from './middleware/errorHandler.js';
 import { publicReadLimiter } from './middleware/rateLimit.js';
+import rejectDeletedAccounts from './middleware/rejectDeletedAccounts.js';
 import { checkEmailConfig } from './services/email.js';
 
 const app = express();
@@ -72,6 +73,7 @@ async function start() {
 
   // Caps public reads per IP; writes have their own limits
   app.use('/api', publicReadLimiter);
+  app.use('/api', rejectDeletedAccounts(db.collection('users')));
   app.use('/api/auth', authRouter(db));
   app.use('/api/discussions', discussionsRouter(db));
   app.use('/api/plans', plannedSessionsRouter(db));

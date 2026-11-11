@@ -72,24 +72,6 @@ function loadSectionsFromFile(term) {
   return records.map((record) => toSection(record, term));
 }
 
-// Not used yet. The current data has 20 records that are identical to an earlier one, probably
-// cross-listed courses whose only difference is the classNumber the old scraper didn't read.
-// They're kept for now; once classNumber is filled in they'll differ and this won't be needed.
-// To skip them instead, use this version (and print `duplicates` in main()):
-//
-// function loadSectionsFromFile(term) {
-//   const records = JSON.parse(readFileSync(SCHEDULE_FILE, 'utf8'));
-//   const seen = new Set();
-//   const sections = [];
-//   for (const record of records) {
-//     const key = JSON.stringify(record);
-//     if (seen.has(key)) continue;
-//     seen.add(key);
-//     sections.push(toSection(record, term));
-//   }
-//   return { sections, duplicates: records.length - sections.length };
-// }
-
 // Converts one scraper record into a section document (roomId is added in step 2).
 // Throws on anything unexpected rather than storing bad data.
 function toSection(record, term) {

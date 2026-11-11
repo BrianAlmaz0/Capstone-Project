@@ -25,6 +25,6 @@ Writes require the existing Bearer token. Unique `(postId, userId)` indexes prev
 
 ## Testing
 
-Run `npm run test:discussions` in backend and `npm test` / `npm run build` in frontend. Backend automated tests use collection stubs, not a live MongoDB server.
+Run `npm run test:unit` in backend (room updates are in `tests/discussions.test.js`) and `npm test` / `npm run build` in frontend. Backend automated tests use collection stubs, not a live MongoDB server.
 
 For a manual two-account check, sign in using separate browser profiles. Post a locked-room notice in one, refresh that room's discussion in the other, and like it. Confirm the count changes on refresh and toggles back when unliked. Verify the second account has no edit/delete buttons. Change sorting and date filters; add a temporary post and check its Ended label after the end time (refresh to update). Configure a moderator, submit a report from the other account, and use Review reports to remove or dismiss it.

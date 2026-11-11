@@ -217,7 +217,14 @@ search, check-ins and study plans.
 `backend/` is a Node.js API (Express 5) that stores its data in MongoDB Atlas.
 
 - **Accounts.** Students sign up with a CUNY email (`@hunter.cuny.edu`, `@myhunter.cuny.edu` or `@login.cuny.edu`) and get a 6-digit code to verify it. After verifying, they log in and get a token, which they send with requests that need a login.
-  - **Tokens last 1 day.** Requests aren't checked against the database, so the short lifetime also limits how long a deleted account's token keeps working.
+  - **Tokens last 1 day.** Reads aren't checked against the database, so a deleted account's
+    token can still read until it expires. Writes are: a write with a deleted account's token gets
+    a `401` (`backend/middleware/rejectDeletedAccounts.js`), so nothing new is stored under the old
+    id. Every `401` that means "this login no longer works" carries `code: "AUTH_REQUIRED"`, and
+    the frontend logs the student out when it sees one.
+  - **Forgotten passwords** are reset with a 6-digit code, the same way an email is verified:
+    `forgot-password` emails the code and `reset-password` sets the new password and logs in.
+    Resetting also verifies an account that never was.
   - **The password is set when the email is verified**, not kept from signup. Anyone can sign up with any CUNY address, but only the inbox owner gets the code, so only they choose the password the account keeps. Otherwise someone could sign up with a classmate's email first and log in once the classmate verified it.
   - **The email must be one plain address.** Only letters, digits and `. _ % + -` may come before the `@`. A looser check let `me@gmail.com, x@myhunter.cuny.edu` through, and the mailer sent the code to both addresses.
   - **The auth routes are rate limited** (`backend/middleware/rateLimit.js`). Limits are counted per email (tight) and per IP (loose, because students on campus Wi-Fi can share one IP). A blocked request gets a `429` with `{ error: "Too many attempts. Try again in …" }`.
@@ -227,7 +234,8 @@ search, check-ins and study plans.
     | `login` (wrong passwords only) | 10 per 15 min | 100 per 15 min |
     | `signup` | (duplicates are refused anyway) | 30 per hour |
     | `verify-email` (wrong codes only) | 5 guesses per code | 50 per 15 min |
-    | `resend-code` | 10 per day | 30 per hour |
+    | `resend-code` and `forgot-password` (shared) | 10 per day | 30 per hour |
+    | `reset-password` (wrong codes only, shared with `verify-email`) | 5 guesses per code | 50 per 15 min |
 
     The counts are kept in memory, so restarting the server resets them.
   - **Deleting an account anonymizes what the student created.** Their room updates (with the
@@ -263,6 +271,8 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `POST /api/auth/signup` | Create an account `{name, email, password}` and send a code. The password needs 8+ characters with an uppercase letter, a lowercase letter and a number | No |
 | `POST /api/auth/verify-email` | Check the code `{email, code, password}`, set the account's password, and log in. The password follows the same rules as signup | No |
 | `POST /api/auth/resend-code` | Send a new code `{email}` | No |
+| `POST /api/auth/forgot-password` | Email a password reset code `{email}`. Same reply whether or not the account exists | No |
+| `POST /api/auth/reset-password` | Check the code `{email, code, password}`, set the new password, and log in | No |
 | `POST /api/auth/login` | Log in `{email, password}` and get a token | No |
 | `GET /api/auth/me` | Get the logged-in user | Yes |
 | `GET /api/users/me` | Get your profile | Yes |
@@ -336,6 +346,8 @@ Routes that need a login expect the header `Authorization: Bearer <token>`. Publ
    The API runs at `http://localhost:3001`. Stop it with **Ctrl+C**. Ctrl+Z only pauses it and keeps the port busy.
 
 5. **When you deploy** behind a host's proxy (Render, Railway, nginx…), add `TRUST_PROXY=1` (the number of proxies in front of the server). Without it the server sees every student as the proxy's IP address, so the per-IP rate limits would be shared by everyone. Don't set it for local work: Vite's proxy doesn't need it.
+   Also set `NODE_ENV=production`, or every verification and reset code is printed in the
+   server log, where anyone who can read the log could use it.
 
 ### Trying it by hand
 
@@ -386,6 +398,7 @@ npm run preview      # serves the built site locally
 | `/login` | Log in, or choose **Browse spaces** to continue without an account |
 | `/signup` | Create an account |
 | `/verify-email` | Enter the 6-digit verification code |
+| `/forgot-password` | Get a code by email and choose a new password (linked from Log in) |
 | `/spaces` | Find a space by building, day, time and (optionally) floor |
 | `/spaces/rooms/:roomId` | One room's details, schedule, check-in and plans, and room updates |
 | `/favorites` | Saved spaces |
@@ -532,7 +545,11 @@ supports TypeScript 7.
 - **Favorites don't exist in the backend yet.** The frontend keeps favorites only until the page is refreshed.
 - **Most of the site doesn't require a login.** Searching and reading room updates work for anyone.
   Only checking in, planning, posting and the account pages need one.
-- **The data runs out on 2026-12-21,** when every Fall 2026 section ends. After that, every room will look free until the next term is scraped.
+- **The data runs out on 2026-12-21,** when every Fall 2026 section ends. The availability
+  engine treats the schedule as a typical week and ignores its dates, so after that day (and on
+  holidays) search, check-ins and plans keep following the Fall classes: rooms with a Fall class
+  still look busy and can't be checked into. The search page shows a notice when today is outside
+  the term's dates. Scrape the next term and restart the backend to fix it.
 - **Room updates have no notifications.** Someone on the team has to watch the report queue.
 
 ---

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { rateLimit } from 'express-rate-limit';
-import requireAuth from '../middleware/requireAuth.js';
+import requireAuth, { AUTH_REQUIRED } from '../middleware/requireAuth.js';
 import optionalAuth from '../middleware/optionalAuth.js';
 import { engine } from './availability.js';
 import { cleanRoomId } from '../utils.js';
@@ -195,7 +195,7 @@ export default function discussionsRouter(db) {
       return res.status(400).json({ error: e.message });
     }
     const user = await db.collection('users').findOne({ _id: id(req.user.userId) });
-    if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
+    if (!user) return res.status(401).json({ error: 'Account no longer exists.', code: AUTH_REQUIRED });
     const result = await posts.insertOne({
       ...content,
       roomId,
@@ -278,8 +278,9 @@ export default function discussionsRouter(db) {
     }
     res.status(204).end();
   }));
-  router.use((error, _req, res, _next) => {
-    console.error('Room updates request failed:', error.name);
+  router.use((error, req, res, _next) => {
+    // The full error stays in the server log; the student only gets the generic message
+    console.error(`${req.method} ${req.originalUrl} failed:`, error);
     res.status(500).json({ error: 'Room updates are temporarily unavailable. Please retry.' });
   });
   return router;
