@@ -9,7 +9,7 @@ import PlannedSessionList from './checkin/PlannedSessionList'
 import type { CheckinsState } from './checkin/types'
 import { useCheckinWorkflow } from './checkin/useCheckinWorkflow'
 
-export { ActiveCheckin, localEnd }
+export { ActiveCheckin }
 
 type RoomCheckinPanelProps = { roomId: string; checkins: CheckinsState }
 

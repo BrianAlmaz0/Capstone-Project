@@ -441,23 +441,6 @@
   overflow-wrap: anywhere;
 }
 
-.room-details__facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
-
-.room-details__facts dt {
-  font-size: var(--text-label);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.room-details__facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .favorites-page__list {
   margin-top: var(--space-8);
 }

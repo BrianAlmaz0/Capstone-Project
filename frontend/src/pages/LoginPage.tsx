@@ -111,6 +111,9 @@ function LoginPage() {
                 {errors.password}
               </p>
             )}
+            <Link className="auth-form__link" to="/forgot-password" state={{ email }}>
+              Forgot password?
+            </Link>
           </div>
 
           <button className="auth-form__submit" type="submit" disabled={isSubmitting}>

@@ -35,6 +35,19 @@ export function resendCode(input: { email: string }) {
   })
 }
 
+// Same reply whether or not the account exists
+export function forgotPassword(input: { email: string }) {
+  return apiRequestJson<{ message: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: input,
+  })
+}
+
+// Sets the new password with the emailed code, and logs the student in
+export function resetPassword(input: { email: string; code: string; password: string }) {
+  return apiRequestJson<SessionReply>('/api/auth/reset-password', { method: 'POST', body: input })
+}
+
 export function login(input: { email: string; password: string }) {
   return apiRequestJson<SessionReply>('/api/auth/login', { method: 'POST', body: input })
 }

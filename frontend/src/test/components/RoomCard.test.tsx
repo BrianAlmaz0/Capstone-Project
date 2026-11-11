@@ -10,7 +10,7 @@ const room: RoomResult = {
   id: 'n-205',
   roomName: 'N-205',
   building: 'North Building',
-  floor: null,
+  floor: '3',
 }
 
 function renderCard() {
@@ -24,10 +24,10 @@ function renderCard() {
 }
 
 describe('room card', () => {
-  it('shows a missing floor and links to that room', () => {
+  it('shows the floor and links to that room', () => {
     renderCard()
 
-    expect(screen.getByText('Floor not listed')).toBeInTheDocument()
+    expect(screen.getByText('Floor 3')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /N-205/ })).toHaveAttribute(
       'href',
       '/spaces/rooms/n-205',
@@ -113,7 +113,7 @@ describe('room card', () => {
     )
 
     expect(screen.getByText('Free for the rest of the day.')).toBeInTheDocument()
-    expect(screen.queryByText('Today’s classes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Classes that day')).not.toBeInTheDocument()
     expect(screen.queryByText('Morning Class')).not.toBeInTheDocument()
   })
 })

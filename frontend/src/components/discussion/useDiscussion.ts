@@ -144,5 +144,3 @@ export function useDiscussion(roomId: string, panel: RefObject<HTMLElement | nul
     removeReported: (report: Report) => void removeReportedAfterConfirm(report),
   }
 }
-
-export type Discussion = ReturnType<typeof useDiscussion>

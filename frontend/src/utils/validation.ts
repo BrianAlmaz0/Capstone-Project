@@ -48,7 +48,7 @@ export function normalizeEmail(email: string): string {
   return `${localPart}@${domain}`
 }
 
-function validateEmailFormat(email: string): string | undefined {
+export function validateEmailFormat(email: string): string | undefined {
   const normalizedEmail = normalizeEmail(email)
 
   if (!normalizedEmail) {
