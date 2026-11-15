@@ -1,5 +1,7 @@
 import express from 'express';
 import { MongoClient } from 'mongodb';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import roomsRouter from './routes/rooms.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
@@ -15,6 +17,8 @@ import { checkEmailConfig } from './services/email.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 const MONGODB_URI = process.env.MONGODB_URI;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDist = path.resolve(__dirname, '../frontend/dist');
 // When a host puts a proxy in front of the server, set TRUST_PROXY to how many proxies there are
 // (usually 1), so req.ip is the student's address and not the proxy's. The login limits
 // (middleware/rateLimit.js) count by IP, so without it every student would share one count.
@@ -25,7 +29,7 @@ if (TRUST_PROXY) {
 }
 app.use(express.json());
 
-app.get('/', (req, res) => {
+app.get('/api/health', (req, res) => {
   res.json({ message: 'Hunter Study Space Finder API is running' });
 });
 
@@ -77,12 +81,19 @@ async function start() {
   // Every /api/users route needs a logged-in user
   app.use('/api/users', requireAuth, usersRouter(db));
 
-  // Any request that didn't match a route above. Must stay after all the routes.
-  app.use((req, res) => {
+  // Unknown API requests always return JSON rather than the React application.
+  app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
 
-  // Turns any error from the routes above into JSON. Must stay last.
+  // In production, serve the Vite build from the same origin as the API. The fallback lets
+  // React Router handle direct visits and browser refreshes on routes such as /spaces.
+  app.use(express.static(frontendDist));
+  app.get('/{*splat}', (req, res) => {
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+
+  // Turns any error from the routes and static file handler into JSON. Must stay last.
   app.use(errorHandler);
 
   app.listen(PORT, () => {
