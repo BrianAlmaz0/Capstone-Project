@@ -59,11 +59,11 @@ Capstone-Project/
 ├── backend/
 │   ├── server.js            starts the API
 │   ├── routes/              the API endpoints: auth, users, rooms, availability, check-ins,
-│   │                        plans (planned-sessions) and room updates (discussions)
+│   │                        plans (planned-sessions), room updates (discussions) and admin
 │   ├── middleware/          the login check, the moderator check, the optional login check,
 │   │                        rate limits, errors
-│   ├── services/            email.js (verification codes), new-york-time.js, and the
-│   │                        check-in and plan rules
+│   ├── services/            email.js (verification codes), new-york-time.js, the
+│   │                        check-in and plan rules, and checkin-history.js (the admin view)
 │   ├── scripts/             seed scripts that load rooms and sections into the database
 │   └── tests/               unit tests (node:test) and the end-to-end suite (Python)
 ├── docs/
@@ -288,6 +288,7 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `GET /api/checkins/mine` | Your active check-in, or `null` | Yes |
 | `PUT /api/checkins/mine` | Check in `{roomId, durationMinutes}`. Checking in to the same room again changes the end time | Yes |
 | `DELETE /api/checkins/mine` | Check out | Yes |
+| `GET /api/admin/rooms/:roomId/checkins` | A room's check-in history, newest first: `{roomId, items, hasMore}`. Optional `from`, `to` (ISO dates on the start time) and `offset`; 50 per page | Yes, moderators only |
 | `GET /api/plans/window/:roomId?date=&time=` | How long the room is free at a future start (`date` is `YYYY-MM-DD`, `time` is `HH:MM`, New York time) | No |
 | `GET /api/plans/day/:roomId?date=` | Opening hours and class blocks for the room's later check-in timeline | No |
 | `GET /api/plans/room/:roomId/count?at=` | How many students plan to be in the room at that time (an ISO timestamp) | No |
@@ -457,7 +458,17 @@ checked in, and a logged-in student can check in for a while.
   planned end) and `leftEarlyAt` (`null` unless the student checked out early). "Add time"
   extends the same row (only `endsAt` changes, `startedAt` stays), and checking out early sets
   `leftEarlyAt` and ends the row now. Rows are anonymized with the rest of a deleted account's
-  data. No API reads the log yet: it is for a future admin view.
+  data. Only the admin view below reads the log.
+
+#### Admin: room check-in history
+
+Moderators (the emails in `MODERATOR_EMAILS`, the same people who review reports) can open a room
+and see every student who checked in there, newest first: name, email, start, end, when they left
+early, and whether the stay is still active. This is per room only, by design: there is no way to
+list one student's check-ins across rooms, and no filter by student. A student whose account was
+deleted shows as deleted, with no name or email. Pages hold 50 stays (`offset` for the next page;
+`from` and `to` filter by start time; a plain date such as `2026-11-16` means midnight New York
+time).
 
 ### Study plans
 

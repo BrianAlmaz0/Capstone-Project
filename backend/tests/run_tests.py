@@ -14,7 +14,7 @@ Usage (from backend/):
 Needs Node and backend/.env (the same settings `npm run dev` uses). Only the
 Python standard library is used, so there is nothing to install.
 
-It runs against the real database: it creates two test accounts
+It runs against the real database: it creates three test accounts
 (hssf-test-<random>@myhunter.cuny.edu) and deletes them at the end, and it
 reloads rooms and sections from web-scraper/data/, the same as running the seeds by hand.
 """
@@ -119,8 +119,9 @@ def suite(name, title):
 class Server:
     """Runs backend/server.js and collects everything it prints."""
 
-    def __init__(self, port):
+    def __init__(self, port, moderator_email=""):
         self.port = port
+        self.moderator_email = moderator_email
         self.base_url = f"http://localhost:{port}"
         self.lines = []
         self._changed = threading.Condition()
@@ -136,7 +137,13 @@ class Server:
             cwd=BACKEND,
             # Console email: test accounts are fake addresses, so real emails would only bounce.
             # These override .env, because Node never replaces variables that are already set.
-            env={**os.environ, "PORT": str(self.port), "EMAIL_PROVIDER": "console"},
+            # MODERATOR_EMAILS makes one test account a moderator, for the admin steps.
+            env={
+                **os.environ,
+                "PORT": str(self.port),
+                "EMAIL_PROVIDER": "console",
+                "MODERATOR_EMAILS": self.moderator_email,
+            },
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -531,19 +538,26 @@ def call(ctx, method, path, expected, what, body=None, token=None):
     return expect_status(http(ctx, method, path, body, token), expected, what)
 
 
-def create_feature_account(ctx):
-    """Signs up, verifies and logs in the second throwaway account, the way the auth suite does."""
-    body = {"name": FEATURE_FULL_NAME, "email": ctx.feature_email, "password": TEST_PASSWORD}
+def create_account(ctx, name, email):
+    """Signs up, verifies and logs in a throwaway account, the way the auth suite does.
+    Returns the verify reply (token and user)."""
+    body = {"name": name, "email": email, "password": TEST_PASSWORD}
     call(ctx, "POST", "/api/auth/signup", 201, "signup", body)
-    email = ctx.feature_email
     pattern = rf"Verification code for {re.escape(email)}: (\d{{6}})\b"
     match = ctx.server.wait_for(pattern, CODE_TIMEOUT)
     check(match, f"no code for {email} appeared in the server output")
-    verify = {"email": ctx.feature_email, "code": match.group(1), "password": TEST_PASSWORD}
+    verify = {"email": email, "code": match.group(1), "password": TEST_PASSWORD}
     reply = call(ctx, "POST", "/api/auth/verify-email", 200, "verify", verify)
     check(reply.get("token"), "verify didn't return a token")
+    return reply
+
+
+def create_feature_account(ctx):
+    """Creates the features account, and the moderator account used by the admin steps."""
+    reply = create_account(ctx, FEATURE_FULL_NAME, ctx.feature_email)
     ctx.feature_token = reply["token"]
     ctx.feature_user_id = reply["user"]["_id"]
+    ctx.moderator_token = create_account(ctx, "Moderator Tester", ctx.moderator_email)["token"]
 
 
 def find_plan_slot(ctx):
@@ -592,7 +606,7 @@ def _(ctx):
     create_feature_account(ctx)
     ctx.rooms = expect_status(http(ctx, "GET", "/api/rooms"), 200, "GET /api/rooms")
     check(ctx.rooms, "the database has no rooms")
-    return ctx.feature_email
+    return f"{ctx.feature_email}, moderator {ctx.moderator_email}"
 
 
 @features("check-in window: reports whether the room is open and free")
@@ -648,6 +662,7 @@ def _(ctx):
     check(rows[0]["leftEarlyAt"], "leftEarlyAt is not set on the log row after check-out")
     mine = call(ctx, "GET", CHECKIN, 200, "GET /mine after check-out", token=token)
     check(mine is None, f"/mine still shows a stay after check-out: {json.dumps(mine)}")
+    ctx.checked_in_room = room_id
     return "checked in, logged, counted, checked out"
 
 
@@ -655,6 +670,30 @@ def _(ctx):
 def _(ctx):
     body = {"roomId": ctx.room_id, "durationMinutes": 1}
     call(ctx, "PUT", CHECKIN, 401, "check in without a token", body)
+
+
+@features("admin: only a moderator can read a room's check-in history")
+def _(ctx):
+    room_id = ctx.room_id
+    path = f"/api/admin/rooms/{room_id}/checkins"
+    call(ctx, "GET", path, 401, "admin history without a token")
+    call(ctx, "GET", path, 403, "admin history as a student", token=ctx.feature_token)
+    call(ctx, "GET", "/api/admin/rooms/not-a-room/checkins", 404, "unknown room", token=ctx.moderator_token)
+    call(ctx, "GET", f"{path}?offset=-1", 400, "bad offset", token=ctx.moderator_token)
+    call(ctx, "GET", f"{path}?from=nope", 400, "bad date", token=ctx.moderator_token)
+    reply = call(ctx, "GET", path, 200, "admin history", token=ctx.moderator_token)
+    check(reply["roomId"] == room_id and reply["hasMore"] in (True, False), json.dumps(reply)[:200])
+    if getattr(ctx, "checked_in_room", None) != room_id:
+        return "no check-in happened (closed or blocked), so only access was checked"
+    mine = [item for item in reply["items"] if (item["student"] or {}).get("email") == ctx.feature_email]
+    check(len(mine) == 1, f"expected 1 history row for the test student, found {len(mine)}")
+    item = mine[0]
+    check(item["student"]["name"] == FEATURE_FULL_NAME, f"student shown as {item['student']!r}")
+    check(item["deleted"] is False, "a live student is marked deleted")
+    check(item["active"] is False, "the stay is still active after check-out")
+    check(item["leftEarlyAt"], "leftEarlyAt is not set after check-out")
+    check("userId" not in item and ctx.feature_user_id not in json.dumps(reply), "the user id leaked")
+    return "403 for a student, 401 without a token, row shown after check-out"
 
 
 @features("plans: a free future slot exists")
@@ -862,11 +901,14 @@ def main():
                 print(f"  - {description}")
         return 0
 
+    moderator_email = f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu"
     ctx = SimpleNamespace(
-        server=Server(args.port),
+        server=Server(args.port, moderator_email),
         email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
         feature_email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
+        moderator_email=moderator_email,
         feature_token=None,
+        moderator_token=None,
         feature_user_id=None,
         feature_account_deleted=False,
         purged=None,
