@@ -46,6 +46,11 @@ export async function anonymizeUserData(db, userId, anonymousId) {
     { resolvedBy: userId },
     { $set: { resolvedBy: anonymousId } },
   );
+  // A moderator who removed a post is stored on it as deletedBy
+  await db.collection('roomUpdates').updateMany(
+    { deletedBy: userId },
+    { $set: { deletedBy: anonymousId } },
+  );
 
   // Cancel upcoming plans first, so a deleted student stops counting toward a room
   const plans = db.collection('plannedSessions');

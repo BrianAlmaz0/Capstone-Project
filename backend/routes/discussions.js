@@ -2,6 +2,10 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { rateLimit } from 'express-rate-limit';
 import requireAuth, { AUTH_REQUIRED } from '../middleware/requireAuth.js';
+import requireModerator, {
+  isModerator,
+  moderationEnabled,
+} from '../middleware/requireModerator.js';
 import optionalAuth from '../middleware/optionalAuth.js';
 import { engine } from './availability.js';
 import { cleanRoomId } from '../utils.js';
@@ -43,14 +47,6 @@ export default function discussionsRouter(db) {
   const posts = db.collection('roomUpdates');
   const likes = db.collection('roomUpdateLikes');
   const reports = db.collection('roomUpdateReports');
-  const moderators = new Set(
-    (process.env.MODERATOR_EMAILS || '')
-      .split(',')
-      .map(s => s.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const isModerator = req => moderators.has(req.user?.email?.toLowerCase());
-
   function id(value) {
     const isObjectIdString = typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
     return isObjectIdString ? new ObjectId(value) : null;
@@ -66,8 +62,7 @@ export default function discussionsRouter(db) {
 
   // Public reading; a valid token adds like/owner flags, a bad or expired one is ignored.
   router.use(optionalAuth);
-  router.get('/moderation', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+  router.get('/moderation', requireAuth, requireModerator, wrap(async (req, res) => {
     const items = await reports.aggregate([
       { $match: { resolvedAt: null } },
       { $sort: { createdAt: -1 } },
@@ -86,17 +81,27 @@ export default function discussionsRouter(db) {
     ]).toArray();
     res.json({ items });
   }));
-  router.patch('/moderation/:reportId', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+  router.patch('/moderation/:reportId', requireAuth, requireModerator, wrap(async (req, res) => {
     const reportId = id(req.params.reportId);
     if (!reportId) return res.status(400).json({ error: 'Invalid report.' });
+    const notFound = () => res.status(404).json({ error: 'Report not found or already resolved.' });
+    const report = await reports.findOne({ _id: reportId, resolvedAt: null });
+    if (!report) return notFound();
+    // The browser removes the post first, then resolves the report. So the outcome is
+    // "removed" only if someone other than the author deleted the post; else "dismissed".
+    const post = await posts.findOne({ _id: report.postId });
+    const removed = Boolean(post?.deletedAt && post.deletedBy && post.deletedBy !== post.authorId);
     const result = await reports.updateOne(
       { _id: reportId, resolvedAt: null },
-      { $set: { resolvedAt: new Date(), resolvedBy: req.user.userId } },
+      {
+        $set: {
+          resolvedAt: new Date(),
+          resolvedBy: req.user.userId,
+          outcome: removed ? 'removed' : 'dismissed',
+        },
+      },
     );
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ error: 'Report not found or already resolved.' });
-    }
+    if (result.matchedCount === 0) return notFound();
     res.status(204).end();
   }));
   router.get('/room/:roomId', wrap(async (req, res) => {
@@ -164,7 +169,7 @@ export default function discussionsRouter(db) {
       items: page,
       hasMore: items.length > 20,
       isModerator: isModerator(req),
-      reportingEnabled: moderators.size > 0,
+      reportingEnabled: moderationEnabled(),
     });
   }));
   // Scoped to the write prefixes so unknown paths fall through to the app's 404.
@@ -204,6 +209,7 @@ export default function discussionsRouter(db) {
       createdAt: new Date(),
       editedAt: null,
       deletedAt: null,
+      deletedBy: null,
     });
     res.status(201).json({ id: result.insertedId });
   }));
@@ -240,7 +246,11 @@ export default function discussionsRouter(db) {
     if (req.post.authorId !== req.user.userId && !isModerator(req)) {
       return res.status(403).json({ error: 'You can only delete your own updates.' });
     }
-    await posts.updateOne({ _id: req.post._id }, { $set: { deletedAt: new Date() } });
+    // The deletedAt filter keeps the first deleter if two requests race.
+    await posts.updateOne(
+      { _id: req.post._id, deletedAt: null },
+      { $set: { deletedAt: new Date(), deletedBy: req.user.userId } },
+    );
     res.status(204).end();
   }));
   router.put('/post/:postId/like', wrap(async (req, res) => {
@@ -260,7 +270,7 @@ export default function discussionsRouter(db) {
     res.status(204).end();
   }));
   router.post('/post/:postId/report', wrap(async (req, res) => {
-    if (!moderators.size) {
+    if (!moderationEnabled()) {
       return res.status(503).json({ error: 'Report review is not configured yet.' });
     }
     const reason = req.body?.reason;

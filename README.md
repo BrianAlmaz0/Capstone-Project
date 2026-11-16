@@ -60,7 +60,8 @@ Capstone-Project/
 │   ├── server.js            starts the API
 │   ├── routes/              the API endpoints: auth, users, rooms, availability, check-ins,
 │   │                        plans (planned-sessions) and room updates (discussions)
-│   ├── middleware/          the login check, the optional login check, rate limits, errors
+│   ├── middleware/          the login check, the moderator check, the optional login check,
+│   │                        rate limits, errors
 │   ├── services/            email.js (verification codes), new-york-time.js, and the
 │   │                        check-in and plan rules
 │   ├── scripts/             seed scripts that load rooms and sections into the database
@@ -481,8 +482,9 @@ name and last initial ("Maria G."); the full name is never sent. Posts are limit
 
 Moderation is off until you set `MODERATOR_EMAILS` in `backend/.env` to a comma-separated list of
 moderators' account emails, then restart the backend. Without it nobody can report an update and the
-report queue is empty. Moderators can then review reports and remove posts. The setup, the rules and
-the manual checks are in [docs/room-updates.md](docs/room-updates.md).
+report queue is empty. Moderators can then review reports and remove posts. The check lives in
+`backend/middleware/requireModerator.js`, and the same moderators will be the admins for the
+planned admin view of check-in data. The setup, the rules and the manual checks are in [docs/room-updates.md](docs/room-updates.md).
 
 The endpoints for all three are in the [Endpoints](#endpoints) table.
 

@@ -79,12 +79,18 @@ test('the anonymous id is random, stored on the user, and the user is deleted la
 
 test('posts are anonymized, not deleted: author id replaced and name removed', async () => {
   const { calls, anonymousId } = await deleteWithRightPassword();
-  assert.deepEqual(callsOn(calls, 'roomUpdates', 'updateMany'), [{
+  assert.deepEqual(callsOn(calls, 'roomUpdates', 'updateMany')[0], {
     name: 'roomUpdates',
     method: 'updateMany',
     args: [{ authorId: id }, { $set: { authorId: anonymousId, authorName: null } }],
-  }]);
+  });
   assert.equal(callsOn(calls, 'roomUpdates', 'deleteMany').length, 0);
+});
+
+test('a post a moderator deleted is re-keyed through deletedBy', async () => {
+  const { calls, anonymousId } = await deleteWithRightPassword();
+  assert.deepEqual(callsOn(calls, 'roomUpdates', 'updateMany').map((c) => c.args).at(-1),
+    [{ deletedBy: id }, { $set: { deletedBy: anonymousId } }]);
 });
 
 test('likes, reports and resolvedBy are moved to the anonymous id, not deleted', async () => {
