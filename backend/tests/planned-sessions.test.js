@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { engine } from '../routes/availability.js';
 import plannedSessionsRouter from '../routes/planned-sessions.js';
-import { newYorkLocalToDate, plannedSessionWindow, validatePlannedDuration } from '../services/planned-sessions.js';
+import {
+  newYorkLocalToDate,
+  plannedDayTimeline,
+  plannedSessionWindow,
+  validatePlannedDuration,
+} from '../services/planned-sessions.js';
 
 test('converts New York local selections to exact instants across daylight saving time', () => {
   assert.equal(newYorkLocalToDate('2026-11-02', '10:00').toISOString(), '2026-11-02T15:00:00.000Z');
@@ -16,6 +21,33 @@ test('uses the selected weekday and limits plans by the next class', () => {
   } };
   const result = plannedSessionWindow(fake, 'west-bldg-w415', { date: '2026-11-02', time: '10:00' }, new Date('2026-11-01T15:00:00Z'));
   assert.equal(result.maxMinutes, 75);
+});
+
+test('returns opening hours and class blocks for a plan day', () => {
+  const fake = { getRoomSchedule(query) {
+    assert.deepEqual(query, { roomId: 'west-bldg-w415', day: 'Monday', time: '07:00' });
+    return { classes: [
+      { startTime: '09:30', endTime: '10:45', subjectCode: 'TEST' },
+      { startTime: '14:00', endTime: '15:15', subjectCode: 'TEST' },
+    ] };
+  } };
+  const result = plannedDayTimeline(
+    fake,
+    'west-bldg-w415',
+    '2026-11-02',
+    new Date('2026-11-01T15:00:00Z'),
+  );
+  assert.deepEqual(result, {
+    date: '2026-11-02',
+    openTime: '07:00',
+    closeTime: '23:00',
+    minDurationMinutes: 15,
+    maxDurationMinutes: 180,
+    classes: [
+      { startTime: '09:30', endTime: '10:45' },
+      { startTime: '14:00', endTime: '15:15' },
+    ],
+  });
 });
 
 test('rejects occupied, past, outside-hours, and dates beyond the seven-day picker', () => {

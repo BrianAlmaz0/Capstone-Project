@@ -288,6 +288,7 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `PUT /api/checkins/mine` | Check in `{roomId, durationMinutes}`. Checking in to the same room again changes the end time | Yes |
 | `DELETE /api/checkins/mine` | Check out | Yes |
 | `GET /api/plans/window/:roomId?date=&time=` | How long the room is free at a future start (`date` is `YYYY-MM-DD`, `time` is `HH:MM`, New York time) | No |
+| `GET /api/plans/day/:roomId?date=` | Opening hours and class blocks for the room's later check-in timeline | No |
 | `GET /api/plans/room/:roomId/count?at=` | How many students plan to be in the room at that time (an ISO timestamp) | No |
 | `GET /api/plans/mine` | Your upcoming plans | Yes |
 | `POST /api/plans/mine` | Plan a session `{roomId, date, time, durationMinutes}` | Yes |
