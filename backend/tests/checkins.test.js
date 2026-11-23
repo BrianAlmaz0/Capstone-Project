@@ -4,9 +4,9 @@ import { checkinWindow, validateDuration } from '../services/checkins.js';
 import { engine } from '../routes/availability.js';
 import checkinsRouter from '../routes/checkins.js';
 
-test('New York weekday and time drive checks, not UTC or the search selection', () => {
+test('New York date and time drive checks, not UTC or the search selection', () => {
   const fake = { getRoomSchedule(query) {
-    assert.deepEqual(query, { roomId: 'room', day: 'Tuesday', time: '10:00' });
+    assert.deepEqual(query, { roomId: 'room', date: '2026-10-13', time: '10:00' });
     return { isOccupied: false, classes: [{ state: 'upcoming', startTime: '11:00' }] };
   } };
   assert.equal(checkinWindow(fake, 'room', new Date('2026-10-13T14:00:00Z')).maxMinutes, 60);

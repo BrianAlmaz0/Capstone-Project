@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildingFor, mergeRefresh } from '../lib/schedule-merge.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.resolve(process.argv[2] || '');
@@ -44,19 +45,23 @@ const physicalSchedules = schedules
       daysAndTimes: [...new Set(schedule.daysAndTimes)],
     };
   });
-const inventory = buildRoomInventory(physicalSchedules, sourceSummary.term);
-
-writeJson(path.join(dataDir, 'hunter-all-subjects-schedule.json'), physicalSchedules);
-writeJson(path.join(dataDir, 'hunter-room-inventory.json'), inventory);
-writeJson(path.join(dataDir, 'scrape-summary.json'), {
-  ...sourceSummary,
-  sourceTotalSections: schedules.length,
-  totalClassesParsed: physicalSchedules.length,
-  totalSectionsParsed: physicalSchedules.length,
-  totalRooms: inventory.length,
-  importedAt: new Date().toISOString(),
-  importedFrom: 'original Hunter Study Spaces project',
+const merged = mergeRefresh({
+  existing: null,
+  scraped: [{
+    term: sourceSummary.term,
+    sections: physicalSchedules,
+    scrapedAt: sourceSummary.scrapedAt,
+    complete: true,
+    failedSubjects: [],
+    totalSubjectsAttempted: sourceSummary.totalSubjectsAttempted,
+    totalSubjectsSuccessful: sourceSummary.totalSubjectsSuccessful,
+  }],
 });
+const inventory = merged.rooms;
+
+writeJson(path.join(dataDir, 'hunter-all-subjects-schedule.json'), merged.sections);
+writeJson(path.join(dataDir, 'hunter-room-inventory.json'), inventory);
+writeJson(path.join(dataDir, 'scrape-summary.json'), merged.summary);
 
 console.log(
   `Imported ${physicalSchedules.length} physical ${sourceSummary.term} sections `
@@ -64,53 +69,6 @@ console.log(
 );
 console.log(`Derived ${inventory.length} unique physical rooms`);
 console.log(`Saved data to ${dataDir}`);
-
-function buildRoomInventory(items, term) {
-  const rooms = new Map();
-  for (const item of items) {
-    const room = item.room.trim();
-    if (rooms.has(room)) continue;
-    const building = buildingFor(room);
-    if (!building) continue;
-    const roomNumber = room.split(/\s+/).at(-1);
-    rooms.set(room, {
-      room,
-      building,
-      floor: floorFor(roomNumber, building),
-      normalizedRoomName: room
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, ''),
-      sourceTerm: term,
-    });
-  }
-  return [...rooms.values()].sort(
-    (left, right) =>
-      left.building.localeCompare(right.building)
-      || left.room.localeCompare(right.room, undefined, { numeric: true }),
-  );
-}
-
-function buildingFor(room) {
-  if (/^North\s+Bldg/i.test(room)) return 'North Building';
-  if (/^West\s+Bldg/i.test(room)) return 'West Building';
-  if (/^East\s+Bldg/i.test(room)) return 'East Building';
-  if (/^ThomHunter/i.test(room)) return 'Thomas Hunter Hall';
-  if (/^Baker/i.test(room)) return 'Baker Building';
-  if (/^Silberman/i.test(room)) return 'Silberman';
-  if (/^Roosevelt/i.test(room)) return 'Roosevelt House';
-  return null;
-}
-
-function floorFor(roomNumber, building) {
-  const value = roomNumber.trim();
-  if (/^C/i.test(value)) return 'C';
-  if (building === 'West Building' && (/^WB\d/i.test(value) || /^B\d/i.test(value))) return 'B';
-  if (building === 'East Building' && /^B[12]$/i.test(value)) return 'B';
-  const digits = value.match(/\d+/)?.[0];
-  if (!digits) return 1;
-  return Number(digits.length <= 3 ? digits[0] : digits.slice(0, 2)) || 1;
-}
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));

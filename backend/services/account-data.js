@@ -41,10 +41,15 @@ export async function anonymizeUserData(db, userId, anonymousId) {
     { userId },
     { $set: { userId: anonymousId } },
   );
-  // A moderator who resolved reports is identified by userId too
+  // An administrator who resolved reports is identified by userId too
   await db.collection('roomUpdateReports').updateMany(
     { resolvedBy: userId },
     { $set: { resolvedBy: anonymousId } },
+  );
+  // An administrator who removed a post is stored on it as deletedBy
+  await db.collection('roomUpdates').updateMany(
+    { deletedBy: userId },
+    { $set: { deletedBy: anonymousId } },
   );
 
   // Cancel upcoming plans first, so a deleted student stops counting toward a room

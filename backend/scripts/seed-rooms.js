@@ -4,11 +4,14 @@
   What it does:
    1. Reads web-scraper/data/hunter-room-inventory.json and converts each record to a room document.
    2. Stops if the database still has rooms in the old {name, building, floor} format.
-   3. Adds or updates every room from the file, and removes rooms that are no longer in it.
+   3. Adds or updates every room from the file. Rooms are permanent: a room that is not in the
+      file is left alone, never deleted.
    4. Creates the indexes on the `rooms` collection.
 */
 
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { MongoClient } from 'mongodb';
 
 // Settings
@@ -17,7 +20,7 @@ import { MongoClient } from 'mongodb';
 const INVENTORY_FILE = new URL('../../web-scraper/data/hunter-room-inventory.json', import.meta.url);
 
 // The only building names a room is allowed to have
-const BUILDINGS = new Set([
+export const BUILDINGS = new Set([
   'Baker Building',
   'East Building',
   'North Building',
@@ -31,7 +34,7 @@ const BUILDINGS = new Set([
 const DELETE_OLD_FORMAT = process.argv.includes('--delete-old-format');
 
 // Old-format rooms are the ones without a `room` field
-const OLD_FORMAT_FILTER = { room: { $exists: false } };
+export const OLD_FORMAT_FILTER = { room: { $exists: false } };
 
 async function main() {
   const rooms = loadRoomsFromFile();
@@ -51,7 +54,7 @@ async function main() {
 
     console.log(
       `Rooms: ${rooms.length} in file, ${counts.added} added, ` +
-        `${counts.updated} updated, ${counts.removed} removed`,
+        `${counts.updated} updated`,
     );
   } finally {
     await client.close();
@@ -62,7 +65,11 @@ async function main() {
 
 function loadRoomsFromFile() {
   const records = JSON.parse(readFileSync(INVENTORY_FILE, 'utf8'));
-  const updatedAt = new Date();
+  return buildRooms(records, new Date());
+}
+
+// Converts the scraper's records to room documents and checks that ids are unique.
+export function buildRooms(records, updatedAt) {
   const rooms = records.map((record) => toRoom(record, updatedAt));
 
   const ids = new Set(rooms.map((room) => room._id));
@@ -75,8 +82,8 @@ function loadRoomsFromFile() {
 
 // Converts one scraper record into a room document.
 // Throws on anything unexpected rather than storing bad data.
-function toRoom(record, updatedAt) {
-  const { room, building, floor, normalizedRoomName, sourceTerm } = record;
+export function toRoom(record, updatedAt) {
+  const { room, building, floor, normalizedRoomName, firstSeenTerm, lastSeenTerm } = record;
 
   if (typeof room !== 'string' || !room) {
     throw new Error(`Bad room: ${JSON.stringify(record)}`);
@@ -93,8 +100,8 @@ function toRoom(record, updatedAt) {
   if (!isFloorInteger && !isFloorString) {
     throw new Error(`Bad floor for ${room}: ${JSON.stringify(floor)}`);
   }
-  if (typeof sourceTerm !== 'string' || !sourceTerm) {
-    throw new Error(`Missing sourceTerm for ${room}`);
+  for (const [field, value] of Object.entries({ firstSeenTerm, lastSeenTerm })) {
+    if (typeof value !== 'string' || !value) throw new Error(`Missing ${field} for ${room}`);
   }
 
   return {
@@ -103,7 +110,8 @@ function toRoom(record, updatedAt) {
     building,
     roomNumber: room.split(/\s+/).at(-1),
     floor: String(floor).toUpperCase(), //For C floor.
-    sourceTerm,
+    firstSeenTerm,
+    lastSeenTerm,
     updatedAt,
   };
 }
@@ -111,11 +119,11 @@ function toRoom(record, updatedAt) {
 // Step 2: deal with rooms left over from before the scraper's format
 
 // Returns true if the seed can continue, false if it should stop.
-async function handleOldFormatRooms(collection) {
+export async function handleOldFormatRooms(collection, deleteOldFormat = DELETE_OLD_FORMAT) {
   const oldRooms = await collection.find(OLD_FORMAT_FILTER).toArray();
   if (oldRooms.length === 0) return true;
 
-  if (!DELETE_OLD_FORMAT) {
+  if (!deleteOldFormat) {
     console.error(`Found ${oldRooms.length} room(s) in the old {name, building, floor} format:`);
     for (const room of oldRooms) console.error(' ', JSON.stringify(room));
     console.error('Re-run with --delete-old-format to remove them. Nothing was changed.');
@@ -128,31 +136,25 @@ async function handleOldFormatRooms(collection) {
   return true;
 }
 
-//write the rooms
+// Step 3: write the rooms
 
-async function saveRooms(collection, rooms) {
-  
+// Adds or updates every room in the list. Nothing is ever deleted: rooms are permanent, and a
+// room with no classes this term is simply free.
+export async function saveRooms(collection, rooms) {
   const writes = rooms.map((room) => ({
     replaceOne: { filter: { _id: room._id }, replacement: room, upsert: true },
   }));
   const result = await collection.bulkWrite(writes);
-
-  // Remove rooms that are in the database but no longer in the file
-  const idsInFile = rooms.map((room) => room._id);
-  const removed = await collection.deleteMany({ _id: { $nin: idsInFile } });
-
-  return {
-    added: result.upsertedCount,
-    updated: result.modifiedCount,
-    removed: removed.deletedCount,
-  };
+  return { added: result.upsertedCount, updated: result.modifiedCount };
 }
 
-async function createIndexes(collection) {
+export async function createIndexes(collection) {
   // No two rooms can have the same CUNY room string
   await collection.createIndex({ room: 1 }, { unique: true });
   // Speeds up filtering
   await collection.createIndex({ building: 1, floor: 1 });
 }
 
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

@@ -3,7 +3,8 @@ import { CLOSE_MINUTES, OPEN_MINUTES, minutesFromTime, newYorkParts } from './ne
 export function checkinWindow(engine, roomId, now = new Date()) {
   const parts = newYorkParts(now);
   const time = `${parts.hour}:${parts.minute}`;
-  const schedule = engine.getRoomSchedule({ roomId, day: parts.weekday, time });
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  const schedule = engine.getRoomSchedule({ roomId, date, time });
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);
   const next = schedule.classes.find((item) => item.state === 'upcoming');
   const nextClassMinutes = next

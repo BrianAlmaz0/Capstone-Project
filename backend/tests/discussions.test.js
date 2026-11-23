@@ -170,12 +170,18 @@ test('a padded roomId is trimmed when listing and when posting', async () => {
   assert.equal(seen.inserted.roomId, 'baker-btb330');
 });
 
-async function resolveReport(matchedCount) {
+async function resolveReport(matchedCount, post = undefined) {
   const calls = [];
-  const reports = { updateOne: async (...args) => { calls.push(args); return { matchedCount }; } };
-  const router = discussionsRouter({ collection: name => name === 'users'
-    ? { findOne: async () => ({ _id: 'admin' }) }
-    : reports });
+  const report = matchedCount ? { _id: 'r', postId: 'p' } : null;
+  const collections = {
+    roomUpdateReports: {
+      findOne: async () => report,
+      updateOne: async (...args) => { calls.push(args); return { matchedCount }; },
+    },
+    roomUpdates: { findOne: async () => post ?? null },
+    users: { findOne: async () => ({ _id: 'admin' }) },
+  };
+  const router = discussionsRouter({ collection: name => collections[name] });
   const res = { ...fakeRes(), end() { this.ended = true; } };
   const req = {
     params: { reportId: 'a'.repeat(24) },
@@ -190,14 +196,69 @@ test('resolving a missing or already resolved report answers 404', async () => {
   const { res, calls } = await resolveReport(0);
   assert.equal(res.code, 404);
   assert.deepEqual(res.body, { error: 'Report not found or already resolved.' });
-  assert.equal(calls[0][0].resolvedAt, null);
+  assert.equal(calls.length, 0);
+});
+
+test('a report resolved by a racing request answers 404', async () => {
+  const collections = {
+    roomUpdateReports: {
+      findOne: async () => ({ _id: 'r', postId: 'p' }),
+      updateOne: async () => ({ matchedCount: 0 }),
+    },
+    roomUpdates: { findOne: async () => null },
+    users: { findOne: async () => ({ _id: 'admin' }) },
+  };
+  const router = discussionsRouter({ collection: name => collections[name] });
+  const res = fakeRes();
+  const req = {
+    params: { reportId: 'a'.repeat(24) },
+    user: { userId: 'admin-1', email: 'admin@myhunter.cuny.edu' },
+  };
+  await findRoute(router, '/moderation/:reportId', 'patch').route.stack.at(-1)
+    .handle(req, res, rethrow);
+  assert.equal(res.code, 404);
 });
 
 test('resolving a report records who resolved it', async () => {
   const { res, calls } = await resolveReport(1);
   assert.equal(res.ended, true);
   assert.equal(calls[0][1].$set.resolvedBy, 'admin-1');
+  assert.equal(calls[0][0].resolvedAt, null);
   assert.ok(calls[0][1].$set.resolvedAt instanceof Date);
+});
+
+test('outcome is removed only when someone other than the author deleted the post', async () => {
+  const cases = [
+    [{ authorId: 'a', deletedAt: new Date(), deletedBy: 'mod-2' }, 'removed'],
+    [{ authorId: 'a', deletedAt: null, deletedBy: null }, 'dismissed'],
+    [{ authorId: 'a', deletedAt: new Date(), deletedBy: 'a' }, 'dismissed'],
+    [{ authorId: 'a', deletedAt: new Date() }, 'dismissed'],
+    [null, 'dismissed'],
+  ];
+  for (const [post, outcome] of cases) {
+    const { calls } = await resolveReport(1, post);
+    assert.equal(calls[0][1].$set.outcome, outcome);
+  }
+});
+
+test('deleting a post records who deleted it', async () => {
+    const updates = [];
+    const collection = { updateOne: async (...args) => updates.push(args) };
+    const router = discussionsRouter({ collection: name => name === 'users'
+      ? { findOne: async filter => filter.email === 'admin@myhunter.cuny.edu' ? { _id: 'admin' } : null }
+      : collection });
+    const handler = findRoute(router, '/post/:postId', 'delete').route.stack.at(-1);
+    const post = { _id: new ObjectId(), authorId: 'owner' };
+    const asUser = { userId: 'owner', email: 'owner@myhunter.cuny.edu' };
+    const asAdmin = { userId: 'admin-1', email: 'admin@myhunter.cuny.edu' };
+    for (const [user, deletedBy] of [[asUser, 'owner'], [asAdmin, 'admin-1']]) {
+      const res = { ...fakeRes(), end() {} };
+      await handler.handle({ post, user }, res, rethrow);
+      const [filter, update] = updates.at(-1);
+      assert.deepEqual(filter, { _id: post._id, deletedAt: null });
+      assert.equal(update.$set.deletedBy, deletedBy);
+      assert.ok(update.$set.deletedAt instanceof Date);
+    }
 });
 
 function runThroughRouter(router, method, url) {

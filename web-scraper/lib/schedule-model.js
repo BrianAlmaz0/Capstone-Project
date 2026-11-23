@@ -146,6 +146,47 @@ export function parseMeetingDates(value) {
   return { startDate, endDate };
 }
 
+const WEEKDAY_CODES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+export function assertIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !isValidIsoDate(value)) {
+    throw new AvailabilityError('INVALID_DATE', 'date must be a real YYYY-MM-DD date', { value });
+  }
+  return value;
+}
+
+// The weekday code ('Mo'...) of a YYYY-MM-DD calendar date.
+export function dayCodeForDate(date) {
+  assertIsoDate(date);
+  return WEEKDAY_CODES[new Date(`${date}T00:00:00Z`).getUTCDay()];
+}
+
+export function addDays(date, count) {
+  assertIsoDate(date);
+  const moved = new Date(new Date(`${date}T00:00:00Z`).getTime() + count * 86_400_000);
+  return moved.toISOString().slice(0, 10);
+}
+
+// Today's calendar date in New York, as YYYY-MM-DD.
+export function newYorkToday(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// The first date on or after `from` that falls on the given weekday.
+export function nextDateForDay(day, from) {
+  const wanted = WEEKDAY_CODES.indexOf(day);
+  const current = WEEKDAY_CODES.indexOf(dayCodeForDate(from));
+  return addDays(from, (wanted - current + 7) % 7);
+}
+
 export function normalizeScheduleData({ sections, rooms, summary }) {
   if (!Array.isArray(sections) || sections.length === 0) {
     throw new AvailabilityError('INVALID_DATA', 'sections must be a non-empty array');
@@ -153,29 +194,57 @@ export function normalizeScheduleData({ sections, rooms, summary }) {
   if (!Array.isArray(rooms) || rooms.length === 0) {
     throw new AvailabilityError('INVALID_DATA', 'rooms must be a non-empty array');
   }
-  if (!summary || typeof summary.term !== 'string' || !summary.term.trim()) {
-    throw new AvailabilityError('INVALID_SUMMARY', 'summary.term is required');
+  if (!summary || !Array.isArray(summary.terms) || summary.terms.length === 0) {
+    throw new AvailabilityError('INVALID_SUMMARY', 'summary.terms must list at least one term');
   }
-  if (summary.complete !== true) {
-    throw new AvailabilityError(
-      'INCOMPLETE_DATASET',
-      'scrape summary must identify a complete dataset',
-    );
+  const summaryTerms = new Map();
+  for (const entry of summary.terms) {
+    if (typeof entry?.term !== 'string' || !entry.term.trim()) {
+      throw new AvailabilityError('INVALID_SUMMARY', 'every summary term needs a name');
+    }
+    if (summaryTerms.has(entry.term)) {
+      throw new AvailabilityError('INVALID_SUMMARY', `duplicate summary term: ${entry.term}`);
+    }
+    if (entry.complete !== true) {
+      throw new AvailabilityError(
+        'INCOMPLETE_DATASET',
+        `scrape summary must identify ${entry.term} as a complete dataset`,
+        { term: entry.term },
+      );
+    }
+    summaryTerms.set(entry.term, entry);
   }
-  if (
-    summary.totalSectionsParsed !== sections.length
-    || summary.totalRooms !== rooms.length
-  ) {
+  if (summary.totalRooms !== rooms.length) {
     throw new AvailabilityError(
       'DATASET_COUNT_MISMATCH',
-      'schedule and room counts do not match the scrape summary',
-      {
-        expectedSections: summary.totalSectionsParsed,
-        actualSections: sections.length,
-        expectedRooms: summary.totalRooms,
-        actualRooms: rooms.length,
-      },
+      'room count does not match the scrape summary',
+      { expectedRooms: summary.totalRooms, actualRooms: rooms.length },
     );
+  }
+  const sectionCounts = new Map();
+  for (const section of sections) {
+    const name = section?.term;
+    if (!summaryTerms.has(name)) {
+      throw new AvailabilityError(
+        'INVALID_SECTION',
+        `section ${section?.classNumber ?? '?'} has a term that is not in the summary`,
+        { term: name ?? null },
+      );
+    }
+    sectionCounts.set(name, (sectionCounts.get(name) || 0) + 1);
+  }
+  for (const [name, entry] of summaryTerms) {
+    if ((sectionCounts.get(name) || 0) !== entry.totalSectionsParsed) {
+      throw new AvailabilityError(
+        'DATASET_COUNT_MISMATCH',
+        `schedule section count does not match the scrape summary for ${name}`,
+        {
+          term: name,
+          expectedSections: entry.totalSectionsParsed,
+          actualSections: sectionCounts.get(name) || 0,
+        },
+      );
+    }
   }
 
   const normalizedRooms = rooms.map(normalizeRoom);
@@ -191,7 +260,7 @@ export function normalizeScheduleData({ sections, rooms, summary }) {
 
   const normalizedSections = sections.map((section, index) => {
     const context = { index, classNumber: section?.classNumber ?? null };
-    for (const field of ['classNumber', 'subjectCode', 'section', 'room', 'meetingDates']) {
+    for (const field of ['term', 'classNumber', 'subjectCode', 'section', 'room', 'meetingDates']) {
       if (typeof section?.[field] !== 'string' || !section[field].trim()) {
         throw new AvailabilityError(
           'INVALID_SECTION',
@@ -234,16 +303,26 @@ export function normalizeScheduleData({ sections, rooms, summary }) {
     };
   });
 
-  const starts = normalizedSections.map((section) => section.meetingStartDate).sort();
-  const ends = normalizedSections.map((section) => section.meetingEndDate).sort();
+  // A term runs from its earliest meeting start to its latest meeting end.
+  const termByName = new Map();
+  for (const item of normalizedSections) {
+    const entry = termByName.get(item.term)
+      || { term: item.term, startDate: item.meetingStartDate, endDate: item.meetingEndDate,
+        totalSections: 0 };
+    if (item.meetingStartDate < entry.startDate) entry.startDate = item.meetingStartDate;
+    if (item.meetingEndDate > entry.endDate) entry.endDate = item.meetingEndDate;
+    entry.totalSections += 1;
+    termByName.set(item.term, entry);
+  }
+  const terms = [...termByName.values()].sort(
+    (left, right) =>
+      left.startDate.localeCompare(right.startDate) || left.term.localeCompare(right.term),
+  );
   return {
     sections: normalizedSections,
     rooms: normalizedRooms,
     summary: { ...summary },
-    coverage: {
-      startDate: starts[0],
-      endDate: ends.at(-1),
-    },
+    terms,
   };
 }
 

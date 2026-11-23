@@ -38,7 +38,7 @@ export function publicAuthorName(name) {
   return `${words[0]} ${lastInitial}.`;
 }
 
-export default function discussionsRouter(db) {
+export default function discussionsRouter(db, roomEngine = engine) {
   const router = Router();
   const posts = db.collection('roomUpdates');
   const likes = db.collection('roomUpdateLikes');
@@ -46,7 +46,6 @@ export default function discussionsRouter(db) {
   const isAdmin = async req => Boolean(req.user?.email) && Boolean(await db.collection('users').findOne({
     email: req.user.email.toLowerCase(), role: 'admin', status: { $ne: 'suspended' },
   }, { projection: { _id: 1 } }));
-
   function id(value) {
     const isObjectIdString = typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
     return isObjectIdString ? new ObjectId(value) : null;
@@ -86,13 +85,24 @@ export default function discussionsRouter(db) {
     if (!(await isAdmin(req))) return res.status(403).json({ error: 'Administrator access required.' });
     const reportId = id(req.params.reportId);
     if (!reportId) return res.status(400).json({ error: 'Invalid report.' });
+    const notFound = () => res.status(404).json({ error: 'Report not found or already resolved.' });
+    const report = await reports.findOne({ _id: reportId, resolvedAt: null });
+    if (!report) return notFound();
+    // The browser removes the post first, then resolves the report. So the outcome is
+    // "removed" only if someone other than the author deleted the post; else "dismissed".
+    const post = await posts.findOne({ _id: report.postId });
+    const removed = Boolean(post?.deletedAt && post.deletedBy && post.deletedBy !== post.authorId);
     const result = await reports.updateOne(
       { _id: reportId, resolvedAt: null },
-      { $set: { resolvedAt: new Date(), resolvedBy: req.user.userId } },
+      {
+        $set: {
+          resolvedAt: new Date(),
+          resolvedBy: req.user.userId,
+          outcome: removed ? 'removed' : 'dismissed',
+        },
+      },
     );
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ error: 'Report not found or already resolved.' });
-    }
+    if (result.matchedCount === 0) return notFound();
     res.status(204).end();
   }));
   router.get('/room/:roomId', wrap(async (req, res) => {
@@ -185,7 +195,7 @@ export default function discussionsRouter(db) {
     const roomId = cleanRoomId(req.params.roomId) ?? '';
     let content;
     try {
-      engine.getRoomSchedule({ roomId, day: 'Monday', time: '00:00' });
+      if (!roomEngine.hasRoom(roomId)) throw new Error(`unknown room ID: ${roomId}`);
       content = validatePost(req.body);
     } catch (e) {
       return res.status(400).json({ error: e.message });
@@ -200,6 +210,7 @@ export default function discussionsRouter(db) {
       createdAt: new Date(),
       editedAt: null,
       deletedAt: null,
+      deletedBy: null,
     });
     res.status(201).json({ id: result.insertedId });
   }));
@@ -236,7 +247,11 @@ export default function discussionsRouter(db) {
     if (req.post.authorId !== req.user.userId && !(await isAdmin(req))) {
       return res.status(403).json({ error: 'You can only delete your own updates.' });
     }
-    await posts.updateOne({ _id: req.post._id }, { $set: { deletedAt: new Date() } });
+    // The deletedAt filter keeps the first deleter if two requests race.
+    await posts.updateOne(
+      { _id: req.post._id, deletedAt: null },
+      { $set: { deletedAt: new Date(), deletedBy: req.user.userId } },
+    );
     res.status(204).end();
   }));
   router.put('/post/:postId/like', wrap(async (req, res) => {

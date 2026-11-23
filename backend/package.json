@@ -8,6 +8,8 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "seed:rooms": "node --env-file-if-exists=.env scripts/seed-rooms.js",
     "seed:sections": "node --env-file-if-exists=.env scripts/seed-sections.js",
+    "db:backup": "node --env-file-if-exists=.env scripts/db-backup.js",
+    "db:restore": "node --env-file-if-exists=.env scripts/db-restore.js",
     "anonymize:deleted": "node --env-file-if-exists=.env scripts/anonymize-deleted-users.js",
     "admin:grant": "node --env-file-if-exists=.env scripts/set-admin-role.js grant",
     "admin:revoke": "node --env-file-if-exists=.env scripts/set-admin-role.js revoke",

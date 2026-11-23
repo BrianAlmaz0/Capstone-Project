@@ -6,7 +6,9 @@ import requireAdmin from '../middleware/requireAdmin.js';
 import { writeAdminAudit } from '../services/admin-audit.js';
 import { newYorkParts } from '../services/new-york-time.js';
 import { newYorkLocalToDate } from '../services/planned-sessions.js';
-import { toObjectId } from '../utils.js';
+import { cleanRoomId, toObjectId } from '../utils.js';
+import { engine } from './availability.js';
+import { parseHistoryQuery, roomCheckinHistory } from '../services/checkin-history.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const summaryPath = path.resolve(__dirname, '../../web-scraper/data/scrape-summary.json');
@@ -38,7 +40,7 @@ async function readScrapeSummary() {
   }
 }
 
-export default function adminRouter(db) {
+export default function adminRouter(db, roomEngine = engine) {
   const router = Router();
   const users = db.collection('users');
   const reports = db.collection('roomUpdateReports');
@@ -114,7 +116,10 @@ export default function adminRouter(db) {
       if (!report) return res.status(404).json({ error: 'Pending report not found.' });
       const now = new Date();
       if (resolution === 'post_removed') {
-        await posts.updateOne({ _id: report.postId, deletedAt: null }, { $set: { deletedAt: now } });
+        await posts.updateOne(
+          { _id: report.postId, deletedAt: null },
+          { $set: { deletedAt: now, deletedBy: req.user.userId } },
+        );
       }
       const resolved = await reports.updateOne({ _id: reportId, resolvedAt: null }, { $set: {
         resolution, resolutionReason: reason.trim(), resolvedAt: now, resolvedBy: req.user.userId,
@@ -260,6 +265,19 @@ export default function adminRouter(db) {
         collection.countDocuments({}),
       ]);
       res.json({ items, total, page: paging.page, limit: paging.limit });
+    } catch (error) { next(error); }
+  });
+
+  // Admins can inspect a room's check-in history, but there is intentionally no endpoint that
+  // follows one student across rooms.
+  router.get('/rooms/:roomId/checkins', async (req, res, next) => {
+    try {
+    const roomId = cleanRoomId(req.params.roomId) ?? '';
+    // A room with no classes this term is still a room.
+    if (!roomEngine.hasRoom(roomId)) return res.status(404).json({ error: 'Room not found.' });
+    const query = parseHistoryQuery(req.query);
+    if (query.error) return res.status(400).json({ error: query.error });
+    res.json(await roomCheckinHistory(db, { roomId, ...query }));
     } catch (error) { next(error); }
   });
 

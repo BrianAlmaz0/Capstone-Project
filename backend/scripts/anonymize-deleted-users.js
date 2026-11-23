@@ -31,6 +31,7 @@ const APPLY = process.argv.includes('--apply');
 // Every place a user id is stored: [collection, field]
 const USER_ID_FIELDS = [
   ['roomUpdates', 'authorId'],
+  ['roomUpdates', 'deletedBy'],
   ['roomUpdateLikes', 'userId'],
   ['roomUpdateReports', 'userId'],
   ['roomUpdateReports', 'resolvedBy'],
