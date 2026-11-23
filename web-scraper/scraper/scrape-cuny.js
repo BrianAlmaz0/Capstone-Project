@@ -1,12 +1,18 @@
 import { chromium } from 'playwright';
 import * as cheerio from 'cheerio';
 import {
+  existsSync,
   mkdirSync,
+  readFileSync,
   renameSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildingFor, mergeRefresh } from '../lib/schedule-merge.js';
+import { newYorkToday } from '../lib/schedule-model.js';
+import { planRefresh } from '../lib/term-plan.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
@@ -19,14 +25,25 @@ const LAST_RUN_FILE = path.join(DATA_DIR, 'scrape-last-run.json');
 const START_URL = 'https://globalsearch.cuny.edu/CFGlobalSearchTool/search.jsp';
 const DEFAULT_TERM = '2026 Fall Term';
 
-const args = parseArguments(process.argv.slice(2));
-const targetTerm = args.term || process.env.CUNY_TERM || DEFAULT_TERM;
-const recording = args.record;
-const subjectLimit = args.limit;
-const betweenSubjectsMs = recording ? 1200 : 600;
+// Set in main() from the command line.
+let recording = false;
+let subjectLimit = null;
+let betweenSubjectsMs = 600;
 
-async function scrape() {
-  mkdirSync(DATA_DIR, { recursive: true });
+// Modes:
+//   --list-terms   print the terms CUNY lists, write nothing
+//   --refresh      scrape the terms planRefresh chooses and merge them into data/
+//   --term X       scrape one term and merge it into data/ (also CUNY_TERM, or the default)
+async function main() {
+  const args = parseArguments(process.argv.slice(2));
+  recording = args.record;
+  subjectLimit = args.limit;
+  betweenSubjectsMs = recording ? 1200 : 600;
+  if (args.refresh && (args.term || process.env.CUNY_TERM)) {
+    throw new Error('--refresh cannot be combined with --term or CUNY_TERM');
+  }
+
+  if (!args.listTerms) mkdirSync(DATA_DIR, { recursive: true });
   if (recording) mkdirSync(RECORDINGS_DIR, { recursive: true });
 
   const browser = await chromium.launch({
@@ -43,16 +60,151 @@ async function scrape() {
   const video = page.video();
   page.setDefaultTimeout(30_000);
 
+  const results = [];
+  let existing = null;
+  let plan = { scrape: [], drop: [] };
+  let fatalError = null;
+
+  try {
+    if (args.listTerms) {
+      const labels = await readTermLabels(page);
+      console.log(labels.join('\n'));
+      return;
+    }
+
+    existing = readExistingData();
+    if (args.refresh) {
+      const labels = await readTermLabels(page);
+      console.log(`CUNY lists ${labels.length} term(s): ${labels.join(', ')}`);
+      plan = planRefresh({
+        summaryTerms: existing.summary?.terms || [],
+        availableLabels: labels,
+        today: newYorkToday(),
+      });
+    } else {
+      plan = { scrape: [args.term || process.env.CUNY_TERM || DEFAULT_TERM], drop: [] };
+    }
+    console.log(`Scraping: ${plan.scrape.join(', ') || '(nothing)'}`);
+    console.log(`Dropping: ${plan.drop.join(', ') || '(nothing)'}`);
+
+    for (const term of plan.scrape) {
+      const result = await scrapeTerm(page, term);
+      results.push(result);
+      if (result.fatalError) break;
+    }
+  } catch (error) {
+    fatalError = error;
+    console.error(`\nFatal scraper error: ${error.message}`);
+  } finally {
+    let videoPath = null;
+    try {
+      await context.close();
+      if (video && !args.listTerms) {
+        const generatedPath = await video.path();
+        const stamp = new Date().toISOString().replaceAll(':', '-').replace(/\.\d{3}Z$/, 'Z');
+        videoPath = path.join(RECORDINGS_DIR, `cuny-scrape-${stamp}.webm`);
+        renameSync(generatedPath, videoPath);
+      }
+    } finally {
+      await browser.close();
+    }
+    if (videoPath) console.log(`Recording:           ${videoPath}`);
+  }
+
+  if (args.listTerms) {
+    if (fatalError) process.exitCode = 1;
+    return;
+  }
+  finish({ existing, plan, results, fatalError, partialRun: Boolean(subjectLimit) });
+}
+
+// Merges the results into data/ and reports. A term that did not finish cleanly keeps its
+// previous data, and the exit code is non-zero.
+function finish({ existing, plan, results, fatalError, partialRun }) {
+  const unfinished = plan.scrape.filter((term) => !results.some((item) => item.term === term));
+  const merged = mergeRefresh({ existing, scraped: results, drop: plan.drop });
+  const failures = [
+    ...merged.failures,
+    ...unfinished.map((term) => ({ term, reason: 'not attempted after an earlier failure' })),
+  ];
+
+  const canWrite = !partialRun && !fatalError && merged.sections.length > 0
+    && merged.report.added.length + merged.report.updated.length + merged.report.dropped.length > 0;
+  if (canWrite) {
+    writeJsonAtomic(SCHEDULE_FILE, merged.sections);
+    writeJsonAtomic(INVENTORY_FILE, merged.rooms);
+    writeJsonAtomic(SUMMARY_FILE, merged.summary);
+    if (existsSync(PARTIAL_FILE)) unlinkSync(PARTIAL_FILE);
+  }
+  if (!canWrite || failures.length) {
+    writeJson(LAST_RUN_FILE, {
+      finishedAt: new Date().toISOString(),
+      wroteData: canWrite,
+      fatalError: fatalError?.message || null,
+      failures,
+      results: results.map(({ sections, ...rest }) => ({ ...rest, sections: sections.length })),
+    });
+  }
+
+  console.log('\n----------------------------------------');
+  for (const result of results) {
+    console.log(
+      `${result.term}: ${result.sections.length} sections, `
+      + `${result.totalSubjectsSuccessful}/${result.totalSubjectsAttempted} subjects, `
+      + `complete ${result.complete}`,
+    );
+  }
+  console.log(`Added: ${merged.report.added.join(', ') || 'none'}`);
+  console.log(`Updated: ${merged.report.updated.join(', ') || 'none'}`);
+  console.log(`Dropped: ${merged.report.dropped.join(', ') || 'none'}`);
+  for (const failure of failures) {
+    console.log(`FAILED ${failure.term}: ${failure.reason} (previous data kept)`);
+  }
+  console.log(`Total sections: ${merged.sections.length}, rooms: ${merged.rooms.length}`);
+  console.log(`Data written:   ${canWrite}`);
+  if (partialRun) console.log('A --limit run never writes data.');
+  console.log('----------------------------------------\n');
+
+  if (failures.length || fatalError || partialRun) process.exitCode = 1;
+}
+
+function readExistingData() {
+  const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+  const summary = read(SUMMARY_FILE);
+  return {
+    sections: read(SCHEDULE_FILE) || [],
+    rooms: read(INVENTORY_FILE) || [],
+    summary: summary?.terms ? summary : null,
+  };
+}
+
+// Opens Global Search, selects Hunter, and returns the term dropdown's labels.
+async function readTermLabels(page) {
+  await page.goto(START_URL, { waitUntil: 'domcontentloaded' });
+  await waitForPage(page);
+  await assertSearchAvailable(page);
+  await selectHunterCollege(page);
+  const select = page.locator('select[name="term_value"], select#t_pd').first();
+  if ((await select.count()) === 0) throw new Error('Term dropdown was not found');
+  const labels = await select.locator('option').evaluateAll((options) =>
+    options.filter((item) => item.value && item.value.trim()).map((item) => item.text.trim()),
+  );
+  if (!labels.length) throw new Error('CUNY did not list an available term');
+  return labels;
+}
+
+// Scrapes every Hunter subject for one term. Never writes the data files.
+async function scrapeTerm(page, termLabel) {
   const schedules = [];
   const failedSubjects = [];
   let attempted = 0;
   let successful = 0;
   let availableSubjectCount = 0;
-  let resolvedTerm = targetTerm;
+  let resolvedTerm = termLabel;
   let fatalError = null;
 
   try {
-    console.log('\n[1/6] Opening CUNY Global Search');
+    console.log(`\n[${termLabel}] [1/6] Opening CUNY Global Search`);
     await page.goto(START_URL, { waitUntil: 'domcontentloaded' });
     await waitForPage(page);
     await assertSearchAvailable(page);
@@ -64,7 +216,7 @@ async function scrape() {
     await presentationPause();
 
     console.log('[3/6] Selecting term');
-    resolvedTerm = await selectTerm(page);
+    resolvedTerm = await selectTerm(page, termLabel);
     await caption(page, `3. Select ${resolvedTerm}`);
     await presentationPause();
 
@@ -108,7 +260,7 @@ async function scrape() {
         const sections = parseSchedule(await page.content(), subject);
         schedules.push(...sections);
         successful += 1;
-        writeJson(PARTIAL_FILE, schedules);
+        if (!subjectLimit) writeJson(PARTIAL_FILE, schedules);
         console.log(`  found ${sections.length} usable physical sections`);
 
         await caption(
@@ -147,66 +299,25 @@ async function scrape() {
   } catch (error) {
     fatalError = error;
     console.error(`\nFatal scraper error: ${error.message}`);
-  } finally {
-    const successfulRun =
-      !fatalError
-      && failedSubjects.length === 0
-      && attempted > 0
-      && successful === attempted
-      && (!subjectLimit || attempted === subjectLimit);
-    const complete = successfulRun
-      && (!subjectLimit || subjectLimit >= availableSubjectCount);
-
-    if (complete) {
-      writeJson(PARTIAL_FILE, schedules);
-      renameSync(PARTIAL_FILE, SCHEDULE_FILE);
-      writeJson(INVENTORY_FILE, buildRoomInventory(schedules, resolvedTerm));
-    }
-
-    const summary = {
-      institution: 'Hunter College',
-      institutionCode: 'HTR01',
-      requestedTerm: targetTerm,
-      term: resolvedTerm,
-      scrapedAt: new Date().toISOString(),
-      availableSubjects: availableSubjectCount,
-      subjectLimit: subjectLimit || null,
-      totalSubjectsAttempted: attempted,
-      totalSubjectsSuccessful: successful,
-      totalSectionsParsed: schedules.length,
-      totalRooms: buildRoomInventory(schedules, resolvedTerm).length,
-      failedSubjects,
-      complete,
-      fatalError: fatalError?.message || null,
-    };
-    writeJson(complete ? SUMMARY_FILE : LAST_RUN_FILE, summary);
-
-    let videoPath = null;
-    try {
-      await context.close();
-      if (video) {
-        const generatedPath = await video.path();
-        const stamp = new Date().toISOString().replaceAll(':', '-').replace(/\.\d{3}Z$/, 'Z');
-        videoPath = path.join(RECORDINGS_DIR, `cuny-scrape-${stamp}.webm`);
-        renameSync(generatedPath, videoPath);
-      }
-    } finally {
-      await browser.close();
-    }
-
-    console.log('\n----------------------------------------');
-    console.log(`Term:                ${resolvedTerm}`);
-    console.log(`Subjects successful: ${successful}/${attempted}`);
-    console.log(`Physical sections:   ${schedules.length}`);
-    console.log(`Unique rooms:        ${summary.totalRooms}`);
-    console.log(`Complete:            ${complete}`);
-    console.log(`Schedule:            ${complete ? SCHEDULE_FILE : PARTIAL_FILE}`);
-    if (complete) console.log(`Room inventory:      ${INVENTORY_FILE}`);
-    if (videoPath) console.log(`Recording:           ${videoPath}`);
-    console.log('----------------------------------------\n');
-
-    if (!successfulRun) process.exitCode = 1;
   }
+
+  const complete = !fatalError
+    && failedSubjects.length === 0
+    && attempted > 0
+    && successful === attempted
+    && !subjectLimit;
+  return {
+    term: resolvedTerm,
+    requestedTerm: termLabel,
+    sections: schedules,
+    scrapedAt: new Date().toISOString(),
+    complete,
+    failedSubjects,
+    totalSubjectsAttempted: attempted,
+    totalSubjectsSuccessful: successful,
+    availableSubjects: availableSubjectCount,
+    fatalError: fatalError?.message || null,
+  };
 }
 
 async function returnToCriteria(page, subjectSelectName, selectedTerm) {
@@ -254,21 +365,10 @@ async function assertSearchAvailable(page) {
   }
 }
 
-async function selectTerm(page, overrideTerm = targetTerm) {
+async function selectTerm(page, term) {
   const select = page.locator('select[name="term_value"], select#t_pd').first();
   if ((await select.count()) === 0) throw new Error('Term dropdown was not found');
-
-  if (overrideTerm) {
-    await select.selectOption({ label: overrideTerm });
-  } else {
-    const newest = await select.locator('option').evaluateAll((options) => {
-      const option = options.find((item) => item.value && item.value.trim());
-      return option ? option.value : null;
-    });
-    if (!newest) throw new Error('CUNY did not list an available term');
-    await select.selectOption(newest);
-  }
-
+  await select.selectOption({ label: term });
   return (await select.locator('option:checked').textContent()).trim();
 }
 
@@ -418,57 +518,9 @@ export function parseSchedule(html, subject) {
   return sections;
 }
 
-function buildRoomInventory(schedules, term) {
-  const rooms = new Map();
-  for (const section of schedules) {
-    const room = section.room.trim();
-    if (rooms.has(room)) continue;
-    const building = buildingFor(room);
-    if (!building) continue;
-    const roomNumber = room.split(/\s+/).at(-1);
-    rooms.set(room, {
-      room,
-      building,
-      floor: floorFor(roomNumber, building),
-      normalizedRoomName: room
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, ''),
-      sourceTerm: term,
-    });
-  }
-
-  return [...rooms.values()].sort(
-    (left, right) =>
-      left.building.localeCompare(right.building)
-      || left.room.localeCompare(right.room, undefined, { numeric: true }),
-  );
-}
-
 function isPhysicalHunterRoom(room) {
   if (!room || /\bTBA\b/i.test(room) || /^(Online|Off Campus)/i.test(room)) return false;
   return Boolean(buildingFor(room));
-}
-
-function buildingFor(room) {
-  if (/^North\s+Bldg/i.test(room)) return 'North Building';
-  if (/^West\s+Bldg/i.test(room)) return 'West Building';
-  if (/^East\s+Bldg/i.test(room)) return 'East Building';
-  if (/^ThomHunter/i.test(room)) return 'Thomas Hunter Hall';
-  if (/^Baker/i.test(room)) return 'Baker Building';
-  if (/^Silberman/i.test(room)) return 'Silberman';
-  if (/^Roosevelt/i.test(room)) return 'Roosevelt House';
-  return null;
-}
-
-function floorFor(roomNumber, building) {
-  const value = roomNumber.trim();
-  if (/^C/i.test(value)) return 'C';
-  if (building === 'West Building' && (/^WB\d/i.test(value) || /^B\d/i.test(value))) return 'B';
-  if (building === 'East Building' && /^B[12]$/i.test(value)) return 'B';
-  const digits = value.match(/\d+/)?.[0];
-  if (!digits) return 1;
-  return Number(digits.length <= 3 ? digits[0] : digits.slice(0, 2)) || 1;
 }
 
 async function caption(page, message) {
@@ -510,8 +562,17 @@ function writeJson(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+// Writes to a temporary file first, so a crash never leaves a half-written data file.
+function writeJsonAtomic(file, value) {
+  const temporary = `${file}.tmp`;
+  writeJson(temporary, value);
+  renameSync(temporary, file);
+}
+
 function parseArguments(values) {
-  const parsed = { term: null, limit: null, record: false, headed: false };
+  const parsed = {
+    term: null, limit: null, record: false, headed: false, refresh: false, listTerms: false,
+  };
   for (let index = 0; index < values.length; index += 1) {
     const value = values[index];
     if (value === '--term') parsed.term = requireValue(values, ++index, '--term');
@@ -522,6 +583,8 @@ function parseArguments(values) {
       }
     } else if (value === '--record') parsed.record = true;
     else if (value === '--headed') parsed.headed = true;
+    else if (value === '--refresh') parsed.refresh = true;
+    else if (value === '--list-terms') parsed.listTerms = true;
     else throw new Error(`Unknown argument: ${value}`);
   }
   return parsed;
@@ -536,5 +599,5 @@ function requireValue(values, index, option) {
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await scrape();
+  await main();
 }

@@ -4,6 +4,13 @@ import {
   AvailabilityError,
   createAvailabilityEngine,
 } from '../../web-scraper/lib/availability-engine.js';
+import {
+  assertIsoDate,
+  dayCodeForDate,
+  newYorkToday,
+  nextDateForDay,
+  normalizeDay,
+} from '../../web-scraper/lib/schedule-model.js';
 import { CLOSE_MINUTES, OPEN_MINUTES, minutesFromTime } from '../services/new-york-time.js';
 
 const DATA_DIRECTORY = new URL('../../web-scraper/data/', import.meta.url);
@@ -37,6 +44,20 @@ export function validateSearchHours(time) {
   if (totalMinutes < OPEN_MINUTES || totalMinutes >= CLOSE_MINUTES) {
     throw new AvailabilityError('OUTSIDE_SEARCH_HOURS', 'time must be from 07:00 through 22:59');
   }
+}
+
+// The calendar date a search is for. An explicit date wins (and must match `day` if both are
+// given). With only a weekday, it is the next such day in New York, today included.
+export function resolveSearchDate({ day, date }, now = new Date()) {
+  if (date === undefined || date === null || date === '') {
+    return nextDateForDay(normalizeDay(day), newYorkToday(now));
+  }
+  const checked = assertIsoDate(date);
+  if (day !== undefined && day !== null && day !== ''
+    && normalizeDay(day) !== dayCodeForDate(checked)) {
+    throw new AvailabilityError('DATE_DAY_MISMATCH', `${checked} is not a ${day}`, { date, day });
+  }
+  return checked;
 }
 
 function listRooms({ building, floor }) {
@@ -75,13 +96,17 @@ export default function availabilityRouter() {
 
   router.get('/', (req, res) => {
     try {
-      if (!DAYS.some((day) => day.value === String(req.query.day).toLowerCase())) {
+      const hasDate = typeof req.query.date === 'string' && req.query.date !== '';
+      if (!hasDate && !DAYS.some((day) => day.value === String(req.query.day).toLowerCase())) {
         throw new AvailabilityError('INVALID_DAY', 'day must be Monday-Sunday');
+      }
+      if (req.query.date !== undefined && !hasDate) {
+        throw new AvailabilityError('INVALID_DATE', 'date must be YYYY-MM-DD');
       }
       if (req.query.time) validateSearchHours(req.query.time);
       const results = req.query.time
         ? engine.findAvailableRooms({
-            day: req.query.day,
+            date: resolveSearchDate(req.query),
             time: req.query.time,
             building: req.query.building,
             floor: req.query.floor,

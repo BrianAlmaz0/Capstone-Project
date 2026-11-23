@@ -42,7 +42,7 @@ export function publicAuthorName(name) {
   return `${words[0]} ${lastInitial}.`;
 }
 
-export default function discussionsRouter(db) {
+export default function discussionsRouter(db, roomEngine = engine) {
   const router = Router();
   const posts = db.collection('roomUpdates');
   const likes = db.collection('roomUpdateLikes');
@@ -194,7 +194,7 @@ export default function discussionsRouter(db) {
     const roomId = cleanRoomId(req.params.roomId) ?? '';
     let content;
     try {
-      engine.getRoomSchedule({ roomId, day: 'Monday', time: '00:00' });
+      if (!roomEngine.hasRoom(roomId)) throw new Error(`unknown room ID: ${roomId}`);
       content = validatePost(req.body);
     } catch (e) {
       return res.status(400).json({ error: e.message });

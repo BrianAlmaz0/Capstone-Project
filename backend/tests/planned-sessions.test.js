@@ -14,9 +14,9 @@ test('converts New York local selections to exact instants across daylight savin
   assert.throws(() => newYorkLocalToDate('2026-03-08', '02:30'), { code: 'INVALID_START' });
 });
 
-test('uses the selected weekday and limits plans by the next class', () => {
+test('uses the selected date and limits plans by the next class', () => {
   const fake = { getRoomSchedule(query) {
-    assert.deepEqual(query, { roomId: 'west-bldg-w415', day: 'Monday', time: '10:00' });
+    assert.deepEqual(query, { roomId: 'west-bldg-w415', date: '2026-11-02', time: '10:00' });
     return { isOccupied: false, classes: [{ state: 'upcoming', startTime: '11:15' }] };
   } };
   const result = plannedSessionWindow(fake, 'west-bldg-w415', { date: '2026-11-02', time: '10:00' }, new Date('2026-11-01T15:00:00Z'));
@@ -25,7 +25,7 @@ test('uses the selected weekday and limits plans by the next class', () => {
 
 test('returns opening hours and class blocks for a plan day', () => {
   const fake = { getRoomSchedule(query) {
-    assert.deepEqual(query, { roomId: 'west-bldg-w415', day: 'Monday', time: '07:00' });
+    assert.deepEqual(query, { roomId: 'west-bldg-w415', date: '2026-11-02', time: '07:00' });
     return { classes: [
       { startTime: '09:30', endTime: '10:45', subjectCode: 'TEST' },
       { startTime: '14:00', endTime: '15:15', subjectCode: 'TEST' },
@@ -73,9 +73,8 @@ function findPlannableSlot() {
   for (let offset = 1; offset <= 6; offset += 1) {
     const when = new Date(now.getTime() + offset * 86_400_000);
     const date = when.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-    const day = when.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long' });
     for (const time of ['10:00', '12:00', '14:00', '16:00']) {
-      for (const room of engine.findAvailableRooms({ day, time }).slice(0, 5)) {
+      for (const room of engine.findAvailableRooms({ date, time }).slice(0, 5)) {
         const window = plannedSessionWindow(engine, room.roomId, { date, time }, now);
         if (window.maxMinutes >= 15) return { roomId: room.roomId, date, time };
       }

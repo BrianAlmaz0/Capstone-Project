@@ -21,6 +21,7 @@ connected yet](#whats-not-connected-yet).
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Web scraper](#web-scraper)
+- [Automatic schedule refresh](#automatic-schedule-refresh)
 - [Backend](#backend)
 - [Frontend](#frontend)
 - [Check-ins, study plans and room updates](#check-ins-study-plans-and-room-updates)
@@ -34,7 +35,7 @@ connected yet](#whats-not-connected-yet).
 
 ```
 CUNY Global Search
-   │   web-scraper: npm run scrape
+   │   web-scraper: npm run scrape (weekly in GitHub Actions, as a pull request)
    ▼
 web-scraper/data/*.json      the schedule, the room list, and a summary of the scrape
    │   loaded by the backend's seed scripts (npm run seed:rooms, npm run seed:sections)
@@ -50,12 +51,13 @@ backend API                  http://localhost:3001
 frontend                     the website
 ```
 
-The schedule is scraped once per semester, not live. The current data is the **2026 Fall Term**: 846 class sections in 218 rooms across 7 buildings, all meeting between 2026-08-28 and 2026-12-21.
+The schedule is scraped, not live: a weekly job refreshes it (see [Automatic schedule refresh](#automatic-schedule-refresh)), and the data can hold several terms at once. The data committed today is the **2026 Fall Term**: 846 class sections in 218 rooms across 7 buildings, all meeting between 2026-08-28 and 2026-12-21.
 
 ### Repository layout
 
 ```
 Capstone-Project/
+├── .github/workflows/       the weekly refresh and the database seeding
 ├── backend/
 │   ├── server.js            starts the API
 │   ├── routes/              the API endpoints: auth, users, rooms, availability, check-ins,
@@ -81,10 +83,11 @@ Capstone-Project/
 │   └── docs/                progress report
 └── web-scraper/
     ├── scraper/             the CUNY Global Search scraper
-    ├── scripts/             imports an older complete scrape
-    ├── lib/                 the availability engine
+    ├── scripts/             imports an older complete scrape; the refresh safety check
+    ├── lib/                 the availability engine, term planning, merging, the safety check
     ├── data/                the scraped data (committed); the backend's seed scripts read it
-    ├── test/                parser and availability engine tests
+    ├── test/                parser, engine, term planning, merge and safety check tests
+    │   └── fixtures/        fake Winter, Spring and Summer data for the tests
     └── docs/                availability engine guide
 ```
 
@@ -144,21 +147,34 @@ npx playwright install chromium
 ### Running a scrape
 
 ```
-npm run scrape                                   # full scrape of the 2026 Fall Term, the default
-npm run scrape -- --term "2027 Spring Term"      # another term, exactly as CUNY's dropdown shows it
+npm run scrape                                   # refresh: scrape the terms that need it (below)
+npm run scrape:terms                             # print the terms CUNY lists, write nothing
+npm run scrape -- --term "2027 Spring Term"      # one term, exactly as CUNY's dropdown shows it
 ```
+
+`npm run scrape` is the refresh the weekly job runs. It reads `data/scrape-summary.json`, asks CUNY which terms it lists, and decides:
+
+- Terms that haven't ended yet are scraped again.
+- The next term is added once CUNY lists it. Terms are ordered Winter, Spring, Summer, Fall, and Fall YYYY is followed by Winter YYYY+1. If the next term isn't listed yet, it's just not added.
+- Terms that have ended are dropped, except that the most recent ended term is kept if nothing else would remain, so the data is never empty.
+
+A term's start and end dates come from the data: its earliest meeting start and its latest meeting end. There is no hard-coded calendar. The planning is in `lib/term-plan.js`.
+
+`--term` scrapes one term and merges it into the existing data (other terms stay). It also reads `CUNY_TERM`, and without either, the default is the 2026 Fall Term.
 
 It writes three files to `data/`:
 
 | File | Contents |
 |---|---|
-| `hunter-all-subjects-schedule.json` | Every physical Hunter section and when it meets |
-| `hunter-room-inventory.json` | Every room those sections use |
-| `scrape-summary.json` | The term, counts, failed subjects, and whether the run was complete |
+| `hunter-all-subjects-schedule.json` | Every physical Hunter section, each with its `term`, and when it meets |
+| `hunter-room-inventory.json` | Every room ever seen, with `firstSeenTerm` and `lastSeenTerm` |
+| `scrape-summary.json` | One entry per term: when it was scraped, counts, failed subjects, whether it was complete, and its start and end dates |
 
-A bad run can't overwrite good data. Each subject is saved to a `.partial.json` checkpoint as the scrape goes, and the three files are only replaced when every subject succeeds. A run that fails, or is shortened with `--limit`, writes only `data/scrape-last-run.json`.
+**Rooms are permanent.** A refresh never deletes a room; it only adds new ones and moves `lastSeenTerm` forward. A room with no classes in a term is simply free.
 
-To load a new scrape into the database, run `npm run seed:rooms` and then `npm run seed:sections` in `backend/`. The seed scripts read these files directly.
+A bad run can't overwrite good data. Each subject is saved to a `.partial.json` checkpoint as the scrape goes, and the files are written together (each through a temporary file) only after the merge. A term whose scrape failed or was incomplete **keeps its previous sections and summary entry**, the run says which term failed, and the exit code is non-zero. A run shortened with `--limit` never writes data; it only writes `data/scrape-last-run.json`.
+
+To load new data into the database, merge it to `main` and run `npm run seed:rooms` and then `npm run seed:sections` in `backend/` (the [seed workflow](#automatic-schedule-refresh) does this).
 
 ### Recording a presentation video
 
@@ -187,29 +203,56 @@ If CUNY Global Search is down, you can import the last complete dataset from the
 npm run data:import -- "/path/to/original/backend/data"
 ```
 
-It refuses incomplete data and rebuilds the room list from the imported schedule. Run a fresh scrape when CUNY Global Search is back.
+It refuses incomplete data and rebuilds the room list from the imported schedule, in the multi-term format. Run a fresh scrape when CUNY Global Search is back.
 
 ### Availability engine
 
-`lib/availability-engine.js` answers "which rooms are free?" from the three data files. It's plain JavaScript: it doesn't start a server or connect to a database, so the backend can wrap it in API routes. It treats the data as a typical week of the term.
+`lib/availability-engine.js` answers "which rooms are free?" from the three data files. It's plain JavaScript: it doesn't start a server or connect to a database, so the backend can wrap it in API routes. It is date-aware: a section only blocks its room on dates from its own first to its last meeting date, inclusive, so a Fall class never blocks a date in the winter break or in Spring.
 
 ```js
 import { createAvailabilityEngine } from 'hunter-study-spaces-capstone';   // web-scraper's package name
 
 const engine = createAvailabilityEngine({ sections, rooms, summary });
 const available = engine.findAvailableRooms({
-  day: 'Tuesday',
+  date: '2027-02-02',   // a New York calendar date; the weekday comes from it
   time: '14:30',
   building: 'West Building',
   floor: '4',
 });
 ```
 
-It also has `getRoomSchedule()`, `getFilterOptions()` and `getMetadata()`. The full interface, its
+A query may give `date`, `day`, or both (they must agree). With only `day`, the date is the next such weekday in New York, today included. It also has `getRoomSchedule()`, `hasRoom()`, `getFilterOptions()` and `getMetadata()`. The full interface, its
 error codes and an Express example are in
 [web-scraper/docs/availability-engine.md](web-scraper/docs/availability-engine.md). The backend
 builds one engine from the files in `data/` (`backend/routes/availability.js`) and uses it for room
-search, check-ins and study plans.
+search, check-ins and study plans. Every backend caller passes a date.
+
+---
+
+## Automatic schedule refresh
+
+Two GitHub Actions workflows in `.github/workflows/` keep the schedule current.
+
+**`refresh-schedule.yml`** runs every Sunday at 09:00 UTC, and on demand. It checks out `main`, scrapes with `npm run scrape`, runs the scraper tests and the safety check, and, if the schedule or room list changed, opens or updates a pull request to `main` from the branch `bot/schedule-refresh`. The pull request body is the safety check's summary: terms added, dropped and updated, section counts per term, and new rooms. Render deploys `main`, so nothing goes live until someone merges that pull request. If the safety check fails, no pull request is opened and the job fails.
+
+**`seed-schedule.yml`** runs when a push to `main` changes `web-scraper/data/**` (that is, after the pull request is merged), and on demand. It runs `npm run seed:rooms` and then `npm run seed:sections` in `backend/`. `seed:rooms` only adds and updates rooms and never deletes one. `seed:sections` replaces the sections of every term in the file, one transaction per term, and leaves any other term in the database untouched.
+
+Setup:
+
+- Add the repository secret **`MONGODB_URI`** (Settings, Secrets and variables, Actions). If it's empty the seed workflow skips with a notice instead of failing.
+- The database must accept connections from GitHub's runners. On MongoDB Atlas, add them under Network Access (GitHub's addresses change, so this usually means allowing `0.0.0.0/0` with a strong database password).
+- In Settings, Actions, General, allow "Read and write permissions" and "Allow GitHub Actions to create and approve pull requests".
+
+Run either one by hand from the Actions tab (Run workflow), or run the scrape locally with `npm run scrape` in `web-scraper/`.
+
+**The safety rules** (`npm run check:refresh` in `web-scraper/`, which compares `data/` with the committed version, `HEAD` by default; `--base <ref>` or `--base-dir <dir>` choose another) fail the refresh if:
+
+- any term is incomplete or has failed subjects,
+- a term's section count fell by more than 30% compared with the same term's previous data,
+- any room disappeared from the inventory,
+- a section uses a room that isn't in the inventory, or the data doesn't load in the availability engine.
+
+What the refresh does not do: holidays and cancelled classes are out of scope (students report them through room updates), and it never deletes rooms.
 
 ---
 
@@ -255,11 +298,11 @@ search, check-ins and study plans.
 - **Room updates, study plans and check-ins** have their own limits, counted per student. Plans and check-ins allow 20 changes a minute each, and a student can have at most 10 upcoming plans, so one account can't inflate a room's "students planning to be here" count. Room updates allow 3 posts and 30 other actions a minute.
   - **Room updates show "Maria G.", not full names.** Anyone can read them, and they often say where a student is right now. The full name stays in the database; only what the API sends is shortened.
 - **Errors always come back as JSON** (`backend/middleware/errorHandler.js`), e.g. `{ "error": "Something went wrong. Please try again." }`. The details only go to the server log. Malformed JSON in a request gets a `400`.
-- **Rooms.** The 218 rooms where Hunter classes meet. They're read-only: the API only lets you look them up.
-- **Sections.** The 846 class sections for Fall 2026, with the room, days and times each one meets.
+- **Rooms.** The 218 rooms where Hunter classes meet. They're permanent (a refresh never deletes one) and read-only: the API only lets you look them up.
+- **Sections.** The class sections for every term in the data (846 for Fall 2026 today), with the room, days and times each one meets.
   The database keeps them, but the API doesn't read them from there: availability is worked out from
-  the same files in `web-scraper/data/`, which the engine loads when the server starts. Restart the
-  server after a new scrape.
+  the same files in `web-scraper/data/`, which the engine loads when the server starts. A deploy of
+  `main` picks up a merged refresh.
 - **Room search, check-ins, study plans and room updates.** See [Check-ins, study plans and room
   updates](#check-ins-study-plans-and-room-updates).
 
@@ -282,7 +325,7 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `GET /api/rooms` | List rooms; filter with `?building=` and `?floor=` | No |
 | `GET /api/rooms/:id` | Get one room, e.g. `/api/rooms/west-bldg-w503` | No |
 | `GET /api/availability/filters` | The buildings, floors, days and term coverage the search form offers | No |
-| `GET /api/availability?day=&time=&building=&floor=` | Rooms free at that day and time (`time` is `HH:MM`, 07:00 to 22:59; `floor` is optional). Without `time`, lists the building's rooms with `availabilityKnown: false` | No |
+| `GET /api/availability?day=&date=&time=&building=&floor=` | Rooms free on that day and time (`time` is `HH:MM`, 07:00 to 22:59; `floor` is optional). `date` (`YYYY-MM-DD`) is optional: with only `day`, the search is for the next such weekday in New York, today included, and a `date` that disagrees with `day` is a `400`. Without `time`, lists the building's rooms with `availabilityKnown: false` | No |
 | `GET /api/checkins/counts` | How many students are checked in, per room | No |
 | `GET /api/checkins/window/:roomId` | Whether check-ins are open for the room right now, how many minutes are free (`maxMinutes`) and the next class | No |
 | `GET /api/checkins/mine` | Your active check-in, or `null` | Yes |
@@ -338,7 +381,7 @@ Routes that need a login expect the header `Authorization: Bearer <token>`. Publ
    npm run seed:sections
    ```
 
-   The seed scripts read the scraper's files straight from `web-scraper/data/`, so there's nothing to copy. After a new scrape, run both again to load the new data. They're safe to run again: they replace the old data instead of adding a second copy.
+   The seed scripts read the scraper's files straight from `web-scraper/data/`, so there's nothing to copy. After a new scrape is merged, run both again to load the new data (the seed workflow does this for you). They're safe to run again: sections are replaced per term instead of added twice, and rooms are only added or updated, never deleted.
 
 4. **Start the server:**
 
@@ -508,10 +551,26 @@ Each part has its own tests. Run them inside that part's folder after `npm insta
 | Part | Command | What it checks | Also needs |
 |---|---|---|---|
 | Backend | `cd backend && npm test` | Runs the unit tests, then the end-to-end suite: accounts, both seed scripts, and check-ins (including adding time and the check-in log), plans and room updates, against a real server and the real database | `backend/.env`, Python 3 |
-| Backend unit tests | `cd backend && npm run test:unit` | Check-ins, study plans, room updates, availability routes, rate limits, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
+| Backend unit tests | `cd backend && npm run test:unit` | Check-ins, study plans, room updates, availability routes, the seed scripts, rate limits, the login checks, account deletion and the error handler, with stand-in collections | Nothing else: no database |
 | Backend end-to-end tests | `cd backend && npm run test:e2e` | Only the end-to-end suite (`npm test -- --only features` runs one group) | `backend/.env`, Python 3 |
-| Web scraper | `cd web-scraper && npm test` | Reading CUNY's results pages, and the availability engine's rules (times, filters, error codes, the current dataset) | Nothing else: no browser or network |
+| Web scraper | `cd web-scraper && npm test` | Reading CUNY's results pages, the date-aware availability engine, term planning, merging a refresh, the safety check, and the committed dataset (with fake Winter, Spring and Summer data) | Nothing else: no browser or network |
 | Frontend | `cd frontend && npm test` | Form validation, search rules, room cards, result messages, the student workflow, check-ins, the API helper, the room page, and the sign up, verification and login screens against a fake backend (Vitest and React Testing Library) | Nothing else: it doesn't need the real backend |
+
+### Backing up and restoring the database
+
+Before running the end-to-end tests or the seed scripts against a real database, save a copy you can roll back to:
+
+```
+cd backend
+npm run db:backup                                   # saves every collection
+npm run db:restore -- <backupDir> --collections rooms,sections           # dry run
+npm run db:restore -- <backupDir> --collections rooms,sections --apply   # really restore
+```
+
+- Backups go to `~/hssf-db-backups/<database>-<time>/`, outside the repo (`--out <dir>` picks another folder, but never one inside the repo). Each collection is one Extended JSON file, with its indexes and a `manifest.json`. The backup is read back and its counts checked before the command finishes.
+- **A backup contains students' emails and password hashes.** Never commit it, share it or upload it.
+- `db:restore` is a dry run unless you add `--apply`: it shows the current and backed-up count of each collection and writes nothing. It refuses a backup of a different database (unless `--force-db`).
+- Restoring a collection empties it and refills it from the backup (one transaction per collection), so it also discards every write made to it since the backup. That is why you choose collections: restore only `rooms` and `sections` and leave `users` and `checkins` as they are. `--all` restores every collection in the backup.
 
 ### Backend tests in detail
 

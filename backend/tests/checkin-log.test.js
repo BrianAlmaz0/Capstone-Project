@@ -13,7 +13,7 @@ const NOW = new Date('2026-10-18T16:00:00Z');
 function freeRoomId() {
   const parts = newYorkParts(NOW);
   const time = `${parts.hour}:${parts.minute}`;
-  const rooms = engine.findAvailableRooms({ day: parts.weekday, time });
+  const rooms = engine.findAvailableRooms({ date: `${parts.year}-${parts.month}-${parts.day}`, time });
   assert.ok(rooms.length > 0, 'the dataset has no free room on Sunday noon');
   return rooms[0].roomId;
 }
