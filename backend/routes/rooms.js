@@ -3,7 +3,7 @@ import { Router } from 'express';
 // Rooms come from the scraper and are loaded by scripts/seed-rooms.js, so these routes are read-only.
 // A room looks like:
 // { _id: 'west-bldg-w503', room: 'West Bldg W503', building: 'West Building',
-//   roomNumber: 'W503', floor: '5', sourceTerm: '2026 Fall Term', updatedAt: Date }
+//   roomNumber: 'W503', floor: '5', firstSeenTerm, lastSeenTerm, updatedAt: Date }
 export default function roomsRouter(db) {
   const router = Router();
   const rooms = db.collection('rooms');

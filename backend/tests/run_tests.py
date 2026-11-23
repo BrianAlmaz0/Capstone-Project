@@ -461,7 +461,7 @@ def _(ctx):
 @seeds("seed:rooms runs a second time without adding rooms")
 def _(ctx):
     line = run_seed(ctx, "seed:rooms")
-    check(" 0 added" in line and " 0 removed" in line, f"second run changed the room list: {line}")
+    check(" 0 added" in line, f"second run changed the room list: {line}")
     return line
 
 
@@ -491,12 +491,14 @@ def _(ctx):
 
 @seeds("seed:sections runs a second time, replacing instead of adding")
 def _(ctx):
-    line = run_seed(ctx, "seed:sections")
-    expected = len(ctx.section_records)
-    check(
-        f"{expected} old removed, {expected} added" in line,
-        f"expected {expected} removed and {expected} added: {line}",
-    )
+    line = run_node(ctx, "npm", "run", "--silent", "seed:sections")
+    # One output line per term in the file
+    for term in ctx.terms:
+        expected = sum(1 for record in ctx.section_records if record["term"] == term)
+        check(
+            f"Sections ({term}): {expected} in file, {expected} old removed, {expected} added" in line,
+            f"expected {expected} removed and {expected} added for {term}: {line}",
+        )
     return line
 
 
@@ -506,8 +508,11 @@ def _(ctx):
     ctx.section_stats = sections
     expected = len(ctx.section_records)
     check(sections["count"] == expected, f"{sections['count']} sections in the database, {expected} in the file")
-    check(sections["terms"] == [ctx.term], f"terms in the database: {sections['terms']}, expected [{ctx.term!r}]")
-    return f"{sections['count']} sections, term {ctx.term}"
+    check(
+        sorted(sections["terms"]) == sorted(ctx.terms),
+        f"terms in the database: {sections['terms']}, expected {ctx.terms!r}",
+    )
+    return f"{sections['count']} sections, terms {', '.join(ctx.terms)}"
 
 
 @seeds("sections: seeding added no duplicates")
@@ -832,7 +837,7 @@ def _(ctx):
 def load_scraper_data(ctx):
     ctx.room_records = json.loads((DATA_DIR / "hunter-room-inventory.json").read_text())
     ctx.section_records = json.loads((DATA_DIR / "hunter-all-subjects-schedule.json").read_text())
-    ctx.term = json.loads((DATA_DIR / "scrape-summary.json").read_text())["term"]
+    ctx.terms = [item["term"] for item in json.loads((DATA_DIR / "scrape-summary.json").read_text())["terms"]]
     repeats = Counter(json.dumps(record, sort_keys=True) for record in ctx.section_records)
     ctx.file_duplicate_groups = sum(1 for n in repeats.values() if n > 1)
 

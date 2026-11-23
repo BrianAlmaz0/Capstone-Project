@@ -8,3 +8,6 @@ data/scrape-last-run.json
 # Presentation recordings are generated locally and can be large.
 recordings/*.webm
 recordings/*.mp4
+
+# Temporary files written while a refresh is saving.
+data/*.tmp

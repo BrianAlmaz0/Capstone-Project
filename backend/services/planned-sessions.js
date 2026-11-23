@@ -52,10 +52,9 @@ function assertAllowedPlanDate(date, now) {
 export function plannedDayTimeline(engine, roomId, date, now = new Date()) {
   const dayStart = newYorkLocalToDate(date, timeFromMinutes(OPEN_MINUTES));
   assertAllowedPlanDate(date, now);
-  const parts = newYorkParts(dayStart);
   const schedule = engine.getRoomSchedule({
     roomId,
-    day: parts.weekday,
+    date,
     time: timeFromMinutes(OPEN_MINUTES),
   });
   return {
@@ -81,7 +80,7 @@ export function plannedSessionWindow(engine, roomId, { date, time }, now = new D
   }
   assertAllowedPlanDate(date, now);
 
-  const schedule = engine.getRoomSchedule({ roomId, day: parts.weekday, time });
+  const schedule = engine.getRoomSchedule({ roomId, date, time });
   const next = schedule.classes.find(item => item.state === 'upcoming') || null;
   const nextMinutes = next
     ? minutesFromTime(next.startTime)
