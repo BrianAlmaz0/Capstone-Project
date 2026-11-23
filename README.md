@@ -217,11 +217,10 @@ search, check-ins and study plans.
 `backend/` is a Node.js API (Express 5) that stores its data in MongoDB Atlas.
 
 - **Accounts.** Students sign up with a CUNY email (`@hunter.cuny.edu`, `@myhunter.cuny.edu` or `@login.cuny.edu`) and get a 6-digit code to verify it. After verifying, they log in and get a token, which they send with requests that need a login.
-  - **Tokens last 1 day.** Reads aren't checked against the database, so a deleted account's
-    token can still read until it expires. Writes are: a write with a deleted account's token gets
-    a `401` (`backend/middleware/rejectDeletedAccounts.js`), so nothing new is stored under the old
-    id. Every `401` that means "this login no longer works" carries `code: "AUTH_REQUIRED"`, and
-    the frontend logs the student out when it sees one.
+  - **Tokens last 1 day.** Requests carrying a valid token check that its account still exists and
+    is active, so deletion, suspension and admin-role removal take effect immediately. Every `401`
+    that means "this login no longer works" carries `code: "AUTH_REQUIRED"`, and the frontend logs
+    the student out when it sees one.
   - **Forgotten passwords** are reset with a 6-digit code, the same way an email is verified:
     `forgot-password` emails the code and `reset-password` sets the new password and logs in.
     Resetting also verifies an account that never was.
@@ -296,11 +295,17 @@ Rooms and sections aren't entered by hand. The seed scripts load them from the s
 | `GET /api/discussions/room/:roomId?sort=&period=&offset=` | List a room's updates (`sort` is `recent` or `likes`; `period` is `today`, `week` or `all`) | No (a token adds your likes) |
 | `POST /api/discussions/room/:roomId` | Post an update `{category, text, relevantUntil}` | Yes |
 | `PATCH /api/discussions/post/:postId` | Edit your update; leaving out `relevantUntil` keeps its end time | Yes |
-| `DELETE /api/discussions/post/:postId` | Delete your update (a moderator can delete any) | Yes |
+| `DELETE /api/discussions/post/:postId` | Delete your update (an admin can delete any) | Yes |
 | `PUT` / `DELETE /api/discussions/post/:postId/like` | Like or unlike an update | Yes |
-| `POST /api/discussions/post/:postId/report` | Report an update `{reason}` (needs a moderator to be configured) | Yes |
-| `GET /api/discussions/moderation` | The queue of open reports | Yes, moderators only |
-| `PATCH /api/discussions/moderation/:reportId` | Mark a report reviewed | Yes, moderators only |
+| `POST /api/discussions/post/:postId/report` | Report an update `{reason}` | Yes |
+| `GET /api/admin/dashboard` | Administrative metrics and data health | Yes, admins only |
+| `GET` / `PATCH /api/admin/reports[/:id]` | Review and resolve reports | Yes, admins only |
+| `GET /api/admin/users[/:id]` | Search users and view safe activity totals | Yes, admins only |
+| `PATCH /api/admin/users/:id/status` | Suspend or restore an account with a reason | Yes, admins only |
+| `PATCH /api/admin/users/:id/role` | Grant or remove admin access with a reason | Yes, admins only |
+| `GET /api/admin/analytics` | Aggregate usage analytics | Yes, admins only |
+| `GET /api/admin/data-health` | Scraper and database health | Yes, admins only |
+| `GET /api/admin/audit-log` | Append-only administrative action history | Yes, admins only |
 
 Routes that need a login expect the header `Authorization: Bearer <token>`. Public routes that show a little more to logged-in students (reading room updates) accept it too, but there an expired or invalid token is ignored instead of refused (`backend/middleware/optionalAuth.js`).
 
@@ -424,8 +429,8 @@ npm run preview      # serves the built site locally
 - `src/components/checkin/` holds the check-in dialog (check in now, or plan for later), the active
   check-in and the list of upcoming plans. The hooks next to them (`useCheckinWorkflow.ts` and
   others) keep the dialog's logic out of the components.
-- `src/components/discussion/` holds the room updates: the post list, the composer, filters,
-  reporting and the moderators' queue.
+- `src/components/discussion/` holds the student-facing room updates: the post list, composer,
+  filters and reporting. `src/admin/` holds the administrator dashboard and report queue.
 - `src/state/checkins.tsx` polls the check-in counts every 15 seconds on the search and favorites
   pages.
 - `src/utils/newYorkTime.ts` mirrors `backend/services/new-york-time.js` (opening hours and New York
@@ -456,7 +461,7 @@ checked in, and a logged-in student can check in for a while.
   planned end) and `leftEarlyAt` (`null` unless the student checked out early). "Add time"
   extends the same row (only `endsAt` changes, `startedAt` stays), and checking out early sets
   `leftEarlyAt` and ends the row now. Rows are anonymized with the rest of a deleted account's
-  data. No API reads the log yet: it is for a future admin view.
+  data. The admin analytics API reads it only in aggregate.
 
 ### Study plans
 
@@ -479,10 +484,10 @@ Logged-in students can post (500 characters, in the General, Locked, Event or Tu
 with an optional end time), edit and delete their own, and like others'. Authors are shown as first
 name and last initial ("Maria G."); the full name is never sent. Posts are limited to 3 a minute.
 
-Moderation is off until you set `MODERATOR_EMAILS` in `backend/.env` to a comma-separated list of
-moderators' account emails, then restart the backend. Without it nobody can report an update and the
-report queue is empty. Moderators can then review reports and remove posts. The setup, the rules and
-the manual checks are in [docs/room-updates.md](docs/room-updates.md).
+Administrators review reports and remove posts from `/admin/reports`. Grant the first verified
+administrator with `npm run admin:grant -- person@myhunter.cuny.edu` inside `backend/`; revoke one
+with `npm run admin:revoke -- person@myhunter.cuny.edu`. The final administrator cannot be revoked.
+The setup and moderation rules are in [docs/room-updates.md](docs/room-updates.md).
 
 The endpoints for all three are in the [Endpoints](#endpoints) table.
 

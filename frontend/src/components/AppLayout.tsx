@@ -43,6 +43,12 @@ function AppLayout({ children }: AppLayoutProps) {
             >
               Saved spaces
             </NavLink>
+            {user?.role === 'admin' && <NavLink
+              className={({ isActive }) =>
+                `app-navigation__link${isActive ? ' is-active' : ''}`
+              }
+              to="/admin"
+            >Administration</NavLink>}
             {/* Nothing is shown here while a saved login is being checked, so "Log in" doesn't flash */}
             {!isRestoring &&
               (user ? (

@@ -5,6 +5,8 @@ export type PublicUser = {
   _id: string
   name: string
   email: string
+  role: 'student' | 'admin'
+  status: 'active' | 'suspended'
 }
 
 export type SignupReply = {

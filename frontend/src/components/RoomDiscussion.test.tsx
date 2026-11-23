@@ -121,21 +121,13 @@ describe('room updates', () => {
       await waitFor(() => expect(screen.queryByText('Post a')).not.toBeInTheDocument())
       expect(screen.getByText('Post b')).toBeInTheDocument()
     })
-    it('moderator remove still resolves the report when the post is already gone', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true)
-      const reportedPost = { text: 'Post a', roomId: 'r1', deletedAt: null }
-      const report = { _id: 'rep1', postId: 'a', reason: 'Spam', post: [reportedPost] }
-      const fetcher = setupRoutes((url, method) => {
-        if (url.includes('/moderation') && method === 'GET') return json({ items: [report] })
+    it('moves the report queue out of room discussions', async () => {
+      setupRoutes((_url, method) => {
         if (method === 'GET') return page([makePost('a')], false, true)
-        if (url.endsWith('/post/a') && method === 'DELETE') return json({ error: 'Not found' }, 404)
         return null
       })
       await screen.findByText('Post a')
-      await userEvent.click(screen.getByRole('button', { name: 'Review reports (all rooms)' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Remove post' }))
-      const resolveUrl = '/api/discussions/moderation/rep1'
-      await waitFor(() => expect(fetcher).toHaveBeenCalledWith(resolveUrl, patchOptions))
+      expect(screen.queryByRole('button', { name: 'Review reports (all rooms)' })).not.toBeInTheDocument()
     })
   })
 })

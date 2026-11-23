@@ -37,7 +37,13 @@ export function createToken(user) {
 
 // The user fields that are safe to send back to the client
 function publicUser(user) {
-  return { _id: user._id, name: user.name, email: user.email };
+  return {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role ?? 'student',
+    status: user.status ?? 'active',
+  };
 }
 
 // Expects an already normalized (lowercased) email
@@ -105,6 +111,8 @@ export default function authRouter(db) {
       email: normalizedEmail,
       passwordHash: await bcrypt.hash(password, 10),
       isVerified: false,
+      role: 'student',
+      status: 'active',
       ...fields,
       createdAt: new Date(),
     };
@@ -239,6 +247,9 @@ export default function authRouter(db) {
     // Same error either way, so login can't be used to check which emails have accounts
     if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'This account has been suspended. Contact an administrator.' });
     }
     if (!user.isVerified) {
       return res.status(403).json({

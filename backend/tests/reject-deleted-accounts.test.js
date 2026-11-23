@@ -15,9 +15,9 @@ const token = (userId) => jwt.sign({ userId, email: 'a@myhunter.cuny.edu' }, 'te
 function usersStub() {
   const stub = {
     lookups: 0,
-    async countDocuments(filter) {
+    async findOne(filter) {
       stub.lookups += 1;
-      return filter._id.toString() === LIVE_ID ? 1 : 0;
+      return filter._id.toString() === LIVE_ID ? { status: 'active' } : null;
     },
   };
   return stub;
@@ -47,15 +47,22 @@ test('a write from an existing account goes through', async () => {
   assert.equal(result.status, null);
 });
 
+test('a write from a suspended account is refused immediately', async () => {
+  const users = usersStub();
+  users.findOne = async () => ({ status: 'suspended' });
+  const result = await run(users, 'POST', `Bearer ${token(LIVE_ID)}`);
+  assert.equal(result.status, 401);
+  assert.equal(result.body.code, 'AUTH_REQUIRED');
+});
+
 test('a token whose id is not an ObjectId is refused', async () => {
   const result = await run(usersStub(), 'DELETE', `Bearer ${token('not-an-id')}`);
   assert.equal(result.status, 401);
 });
 
-test('reads, and writes without a valid token, skip the database', async () => {
+test('requests without a valid token skip the database', async () => {
   const users = usersStub();
   for (const [method, header] of [
-    ['GET', `Bearer ${token(DELETED_ID)}`],
     ['POST', undefined],
     ['POST', 'Bearer not-a-token'],
   ]) {
@@ -63,4 +70,10 @@ test('reads, and writes without a valid token, skip the database', async () => {
     assert.equal(result.nextCalled, true);
   }
   assert.equal(users.lookups, 0);
+});
+
+test('reads from a deleted account are refused so removal is immediate', async () => {
+  const result = await run(usersStub(), 'GET', `Bearer ${token(DELETED_ID)}`);
+  assert.equal(result.status, 401);
+  assert.equal(result.body.code, 'AUTH_REQUIRED');
 });

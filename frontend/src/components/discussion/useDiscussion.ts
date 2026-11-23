@@ -9,12 +9,10 @@ import {
   unlikePost,
   type Post,
   type PostEdit,
-  type Report,
 } from '../../api/discussions'
 import { useAuth } from '../../state/auth'
 import { withLikeToggled, withoutPost, withPostEdited } from '../../utils/discussionPosts'
 import { useComposerFields } from './useComposerFields'
-import { useModeration } from './useModeration'
 import { usePostList } from './usePostList'
 
 // Everything the room's discussion panel shows and does.
@@ -28,7 +26,6 @@ export function useDiscussion(roomId: string, panel: RefObject<HTMLElement | nul
   const [notice, setNotice] = useState('')
   const [reporting, setReporting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
-  const moderation = useModeration(requireToken, removeFromList)
 
   useEffect(() => {
     if (hash === '#room-updates') panel.current?.scrollIntoView?.({ block: 'start' })
@@ -96,12 +93,6 @@ export function useDiscussion(roomId: string, panel: RefObject<HTMLElement | nul
     if (window.confirm('Delete this update?')) await act(() => removePost(postId))
   }
 
-  async function removeReportedAfterConfirm(report: Report) {
-    if (window.confirm('Remove this reported update?')) {
-      await act(() => moderation.removeReportedPost(report))
-    }
-  }
-
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     void act(savePost)
@@ -126,7 +117,6 @@ export function useDiscussion(roomId: string, panel: RefObject<HTMLElement | nul
     user,
     list,
     composer,
-    moderation,
     busy,
     notice,
     reporting,
@@ -139,8 +129,5 @@ export function useDiscussion(roomId: string, panel: RefObject<HTMLElement | nul
     handleSendReport,
     like: (post: Post) => void act(() => toggleLike(post)),
     confirmAndDelete: (postId: string) => void deleteAfterConfirm(postId),
-    openReports: () => void act(moderation.showReports),
-    dismissReport: (report: Report) => void act(() => moderation.dismissReport(report)),
-    removeReported: (report: Report) => void removeReportedAfterConfirm(report),
   }
 }

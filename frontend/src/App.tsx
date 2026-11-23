@@ -8,6 +8,14 @@ import RoomDetailsPage from './pages/RoomDetailsPage'
 import SignUpPage from './pages/SignUpPage'
 import SpacesPage from './pages/SpacesPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
+import AdminGuard from './admin/AdminGuard'
+import AdminLayout from './admin/AdminLayout'
+import AdminDashboardPage from './admin/AdminDashboardPage'
+import AdminReportsPage from './admin/AdminReportsPage'
+import AdminUsersPage from './admin/AdminUsersPage'
+import AdminAnalyticsPage from './admin/AdminAnalyticsPage'
+import AdminDataPage from './admin/AdminDataPage'
+import AdminAuditLogPage from './admin/AdminAuditLogPage'
 
 function App() {
   return (
@@ -20,6 +28,16 @@ function App() {
       <Route path="/spaces" element={<SpacesPage />} />
       <Route path="/spaces/rooms/:roomId" element={<RoomDetailsPage />} />
       <Route path="/favorites" element={<FavoritesPage />} />
+      <Route element={<AdminGuard />}>
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/reports" element={<AdminReportsPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+          <Route path="/admin/data" element={<AdminDataPage />} />
+          <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
+        </Route>
+      </Route>
     </Routes></CheckinsProvider>
   )
 }

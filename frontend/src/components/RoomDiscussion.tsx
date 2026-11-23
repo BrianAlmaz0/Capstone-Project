@@ -3,13 +3,12 @@ import { Link } from 'react-router-dom'
 import DiscussionComposer from './discussion/DiscussionComposer'
 import DiscussionFilters from './discussion/DiscussionFilters'
 import DiscussionPost from './discussion/DiscussionPost'
-import ModerationQueue from './discussion/ModerationQueue'
 import { useDiscussion } from './discussion/useDiscussion'
 
 export default function RoomDiscussion({ roomId }: { roomId: string }) {
   const panel = useRef<HTMLElement>(null)
   const discussion = useDiscussion(roomId, panel)
-  const { user, list, composer, moderation, busy, notice } = discussion
+  const { user, list, composer, busy, notice } = discussion
   const { result, loading, error } = list
   const showEmptyNotice = !loading && !error && !result.items.length
 
@@ -66,12 +65,5 @@ export default function RoomDiscussion({ roomId }: { roomId: string }) {
       disabled={loading || busy}
       onClick={() => void list.load(result.items.length)}
     >Load more</button>}
-    {result.isModerator && <ModerationQueue
-      reports={moderation.reports}
-      busy={busy}
-      onOpen={discussion.openReports}
-      onRemove={discussion.removeReported}
-      onDismiss={discussion.dismissReport}
-    />}
   </section>
 }

@@ -43,13 +43,9 @@ export default function discussionsRouter(db) {
   const posts = db.collection('roomUpdates');
   const likes = db.collection('roomUpdateLikes');
   const reports = db.collection('roomUpdateReports');
-  const moderators = new Set(
-    (process.env.MODERATOR_EMAILS || '')
-      .split(',')
-      .map(s => s.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const isModerator = req => moderators.has(req.user?.email?.toLowerCase());
+  const isAdmin = async req => Boolean(req.user?.email) && Boolean(await db.collection('users').findOne({
+    email: req.user.email.toLowerCase(), role: 'admin', status: { $ne: 'suspended' },
+  }, { projection: { _id: 1 } }));
 
   function id(value) {
     const isObjectIdString = typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
@@ -67,7 +63,7 @@ export default function discussionsRouter(db) {
   // Public reading; a valid token adds like/owner flags, a bad or expired one is ignored.
   router.use(optionalAuth);
   router.get('/moderation', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    if (!(await isAdmin(req))) return res.status(403).json({ error: 'Administrator access required.' });
     const items = await reports.aggregate([
       { $match: { resolvedAt: null } },
       { $sort: { createdAt: -1 } },
@@ -87,7 +83,7 @@ export default function discussionsRouter(db) {
     res.json({ items });
   }));
   router.patch('/moderation/:reportId', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    if (!(await isAdmin(req))) return res.status(403).json({ error: 'Administrator access required.' });
     const reportId = id(req.params.reportId);
     if (!reportId) return res.status(400).json({ error: 'Invalid report.' });
     const result = await reports.updateOne(
@@ -163,8 +159,8 @@ export default function discussionsRouter(db) {
     res.json({
       items: page,
       hasMore: items.length > 20,
-      isModerator: isModerator(req),
-      reportingEnabled: moderators.size > 0,
+      isModerator: await isAdmin(req),
+      reportingEnabled: true,
     });
   }));
   // Scoped to the write prefixes so unknown paths fall through to the app's 404.
@@ -237,7 +233,7 @@ export default function discussionsRouter(db) {
     res.status(204).end();
   }));
   router.delete('/post/:postId', wrap(async (req, res) => {
-    if (req.post.authorId !== req.user.userId && !isModerator(req)) {
+    if (req.post.authorId !== req.user.userId && !(await isAdmin(req))) {
       return res.status(403).json({ error: 'You can only delete your own updates.' });
     }
     await posts.updateOne({ _id: req.post._id }, { $set: { deletedAt: new Date() } });
@@ -260,9 +256,6 @@ export default function discussionsRouter(db) {
     res.status(204).end();
   }));
   router.post('/post/:postId/report', wrap(async (req, res) => {
-    if (!moderators.size) {
-      return res.status(503).json({ error: 'Report review is not configured yet.' });
-    }
     const reason = req.body?.reason;
     if (typeof reason !== 'string' || !reason.trim() || reason.length > 300) {
       return res.status(400).json({ error: 'Provide a reason up to 300 characters.' });

@@ -50,19 +50,17 @@ test('listing uses New York dates, paginates and never exposes identities or lik
   assert.equal(pipeline.at(-1).$project.authorId, undefined);
   assert.equal(pipeline.at(-1).$project.likes, undefined);
 });
-test('report review is restricted to configured moderators', async () => {
-  const original = process.env.MODERATOR_EMAILS;
-  process.env.MODERATOR_EMAILS = 'moderator@myhunter.cuny.edu';
-  try {
-    let accessed = false;
-    const router = discussionsRouter({ collection: () => ({ aggregate: () => { accessed = true; return { toArray: async () => [] } } }) });
+test('report review is restricted to database-backed administrators', async () => {
+  let accessed = false;
+  const router = discussionsRouter({ collection: name => name === 'users'
+    ? { findOne: async filter => filter.email === 'admin@myhunter.cuny.edu' ? { _id: 'admin' } : null }
+    : { aggregate: () => { accessed = true; return { toArray: async () => [] } } } });
     const layer = router.stack.find(item => item.route?.path === '/moderation' && item.route.methods.get);
     const res = { code: 200, status(code) { this.code = code; return this }, json(body) { this.body = body } };
     await layer.route.stack.at(-1).handle({ user: { email: 'student@myhunter.cuny.edu' } }, res, e => { throw e });
     assert.equal(res.code, 403); assert.equal(accessed, false);
-    await layer.route.stack.at(-1).handle({ user: { email: 'moderator@myhunter.cuny.edu' } }, res, e => { throw e });
+    await layer.route.stack.at(-1).handle({ user: { email: 'admin@myhunter.cuny.edu' } }, res, e => { throw e });
     assert.equal(accessed, true); assert.deepEqual(res.body, { items: [] });
-  } finally { if (original === undefined) delete process.env.MODERATOR_EMAILS; else process.env.MODERATOR_EMAILS = original; }
 });
 
 // Fake db: the posts collection records the pipeline and inserted document.
@@ -173,24 +171,19 @@ test('a padded roomId is trimmed when listing and when posting', async () => {
 });
 
 async function resolveReport(matchedCount) {
-  const original = process.env.MODERATOR_EMAILS;
-  process.env.MODERATOR_EMAILS = 'mod@myhunter.cuny.edu';
   const calls = [];
   const reports = { updateOne: async (...args) => { calls.push(args); return { matchedCount }; } };
-  const router = discussionsRouter({ collection: () => reports });
+  const router = discussionsRouter({ collection: name => name === 'users'
+    ? { findOne: async () => ({ _id: 'admin' }) }
+    : reports });
   const res = { ...fakeRes(), end() { this.ended = true; } };
   const req = {
     params: { reportId: 'a'.repeat(24) },
-    user: { userId: 'mod-1', email: 'mod@myhunter.cuny.edu' },
+    user: { userId: 'admin-1', email: 'admin@myhunter.cuny.edu' },
   };
-  try {
-    const route = findRoute(router, '/moderation/:reportId', 'patch').route;
-    await route.stack.at(-1).handle(req, res, rethrow);
-    return { res, calls };
-  } finally {
-    if (original === undefined) delete process.env.MODERATOR_EMAILS;
-    else process.env.MODERATOR_EMAILS = original;
-  }
+  const route = findRoute(router, '/moderation/:reportId', 'patch').route;
+  await route.stack.at(-1).handle(req, res, rethrow);
+  return { res, calls };
 }
 
 test('resolving a missing or already resolved report answers 404', async () => {
@@ -203,7 +196,7 @@ test('resolving a missing or already resolved report answers 404', async () => {
 test('resolving a report records who resolved it', async () => {
   const { res, calls } = await resolveReport(1);
   assert.equal(res.ended, true);
-  assert.equal(calls[0][1].$set.resolvedBy, 'mod-1');
+  assert.equal(calls[0][1].$set.resolvedBy, 'admin-1');
   assert.ok(calls[0][1].$set.resolvedAt instanceof Date);
 });
 
