@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getMe, type PublicUser } from '../api/auth'
-import { ApiError } from '../api/request'
+import { ApiError, setLoginExpiredHandler } from '../api/request'
 
 const TOKEN_KEY = 'auth_token'
 
@@ -94,6 +94,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setPendingPassword(null)
   }, [])
+
+  // Any request whose token the backend refuses logs the student out
+  useEffect(() => {
+    setLoginExpiredHandler(signOut)
+    return () => setLoginExpiredHandler(null)
+  }, [signOut])
 
   const rememberPassword = useCallback((email: string, password: string) => {
     setPendingPassword({ email, password })

@@ -40,7 +40,7 @@ export default function usersRouter(db) {
   router.get('/me', async (req, res) => {
     const user = await users.findOne({ _id: toObjectId(req.user.userId) }, HIDE_SECRETS);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json(user);
+    res.json({ ...user, role: user.role ?? 'student', status: user.status ?? 'active' });
   });
 
   // PATCH change the logged-in user's name

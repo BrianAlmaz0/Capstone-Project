@@ -441,23 +441,6 @@
   overflow-wrap: anywhere;
 }
 
-.room-details__facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
-
-.room-details__facts dt {
-  font-size: var(--text-label);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.room-details__facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .favorites-page__list {
   margin-top: var(--space-8);
 }
@@ -587,17 +570,18 @@
 }
 
 .session-days {
+  min-width: 0;
+}
+
+.session-days__tabs {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-2);
+  grid-template-columns: repeat(7, minmax(5.5rem, 1fr));
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
 }
 
-.session-days legend,
-.session-times legend {
-  grid-column: 1 / -1;
-}
-
-.session-days button {
+.session-days__tabs button {
   display: grid;
   gap: .15rem;
   min-width: 0;
@@ -607,26 +591,196 @@
   border-color: var(--color-border);
 }
 
-.session-days button span {
+.session-days__tabs button span {
   font-size: var(--text-label);
   font-weight: 500;
 }
 
-.session-times {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--space-2);
-  max-height: 13rem;
-  overflow-y: auto;
-  padding-right: var(--space-2) !important;
+.session-time-range__help,
+.session-time-range__status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
 }
 
-.session-times button,
 .checkin-actions button {
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);
   padding: var(--space-2) var(--space-3);
+}
+
+.time-range {
+  padding: 2.4rem .35rem 0;
+}
+
+.time-range__ticks {
+  position: relative;
+  height: 1.5rem;
+  margin-inline: .35rem;
+  color: var(--color-text-muted);
+  font-size: .7rem;
+}
+
+.time-range__ticks span {
+  position: absolute;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.time-range__ticks span:first-child {
+  translate: 0 0;
+}
+
+.time-range__ticks span:last-child {
+  translate: -100% 0;
+}
+
+.time-range__track {
+  position: relative;
+  height: 3.5rem;
+  margin-inline: .35rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), #d2ced755 calc(6.25% - 1px) 6.25%),
+    var(--color-success-bg);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.time-range__blocked,
+.time-range__selection {
+  position: absolute;
+  inset-block: 0;
+}
+
+.time-range__blocked--past {
+  z-index: 1;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: repeating-linear-gradient(135deg, #d7d3da 0 5px, #c8c3cc 5px 10px);
+  cursor: not-allowed;
+}
+
+.time-range__blocked--class {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 2px;
+  overflow: visible;
+  color: var(--color-text);
+  background: repeating-linear-gradient(135deg, #ffd967 0 6px, var(--color-gold) 6px 12px);
+  border-inline: 1px solid #b58600;
+  cursor: not-allowed;
+}
+
+.time-range__blocked--class:focus-visible {
+  z-index: 6;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.time-range__class-label {
+  overflow: hidden;
+  padding-inline: .25rem;
+  font-size: .65rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.time-range__tooltip {
+  position: absolute;
+  bottom: calc(100% + .5rem);
+  left: 50%;
+  display: none;
+  z-index: 8;
+  translate: -50% 0;
+  width: max-content;
+  padding: .25rem .45rem;
+  color: var(--color-surface);
+  background: var(--color-text);
+  border-radius: var(--radius);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.time-range__blocked--class:hover .time-range__tooltip,
+.time-range__blocked--class:focus .time-range__tooltip {
+  display: block;
+}
+
+.time-range__selection {
+  z-index: 3;
+  background: color-mix(in srgb, var(--color-brand) 78%, transparent);
+  pointer-events: none;
+}
+
+.time-range__handle {
+  position: absolute;
+  top: 50%;
+  z-index: 5;
+  width: 1.35rem;
+  height: 1.35rem;
+  translate: -50% -50%;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-brand);
+  box-shadow: 0 0 0 2px var(--color-brand);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.time-range__handle:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 4px;
+}
+
+.time-range__handle > span {
+  position: absolute;
+  bottom: calc(100% + .65rem);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  padding: .2rem .4rem;
+  color: var(--color-surface);
+  background: var(--color-brand);
+  border-radius: var(--radius);
+  font-size: var(--text-label);
+  font-weight: 800;
+}
+
+.time-range__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+}
+
+.time-range__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.time-range__legend i {
+  width: .85rem;
+  height: .85rem;
+  border: 1px solid var(--color-border);
+}
+
+.time-range__legend .is-free {
+  background: var(--color-success-bg);
+}
+
+.time-range__legend .is-class {
+  background: repeating-linear-gradient(135deg, #ffd967 0 3px, var(--color-gold) 3px 6px);
+}
+
+.time-range__legend .is-past {
+  background: repeating-linear-gradient(135deg, #d7d3da 0 3px, #c8c3cc 3px 6px);
 }
 
 .checkin-dialog button.is-selected {
@@ -1094,18 +1248,17 @@
     min-height: 0;
   }
 
-  .session-days {
-    grid-template-columns: repeat(4, 1fr);
+  .session-days__tabs {
+    grid-template-columns: repeat(7, 5rem);
   }
 
-  .session-times {
-    grid-template-columns: repeat(3, 1fr);
+  .time-range {
+    padding-top: 2.8rem;
   }
 
-  .session-times button {
-    padding-inline: var(--space-1);
-    font-size: var(--text-meta);
-    white-space: nowrap;
+  .time-range__class-label {
+    writing-mode: vertical-rl;
+    font-size: .58rem;
   }
 
   .planned-session {
@@ -1123,7 +1276,7 @@
     padding: var(--space-4);
   }
 
-  .session-days button {
+  .session-days__tabs button {
     padding-inline: var(--space-1);
   }
 }

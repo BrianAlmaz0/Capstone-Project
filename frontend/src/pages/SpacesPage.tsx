@@ -9,7 +9,13 @@ import RoomResults from '../components/RoomResults'
 import { useStudentWorkflow } from '../state/studentWorkflow'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult } from '../types/room'
-import { defaultSearchMoment, normalizeSearchTime, validateSearch, type RoomQueryStatus } from '../utils/search'
+import {
+  defaultSearchMoment,
+  normalizeSearchTime,
+  outOfTermNotice,
+  validateSearch,
+  type RoomQueryStatus,
+} from '../utils/search'
 
 const SCHEDULE_HINT_ID = 'spaces-schedule-hint'
 
@@ -40,6 +46,7 @@ function SpacesPage() {
   const floorOptions = filters?.floorsByBuilding[search.building] ?? []
   const submittedCriteria = search.submitted
   const [defaultMoment] = useState(defaultSearchMoment)
+  const termNotice = filters ? outOfTermNotice(filters.metadata) : null
 
   useEffect(() => {
     let active = true
@@ -136,6 +143,7 @@ function SpacesPage() {
               ? `${filters.metadata.coverageNote} ${filters.metadata.totalRooms} rooms and ${filters.metadata.totalSections} class sections are included.`
               : 'Loading buildings, floors, and schedule information…'}
           </p>
+          {termNotice && <p className="spaces-search__error" role="status">{termNotice}</p>}
           {filterError && <p className="spaces-search__error" role="alert">{filterError}</p>}
 
           <form className="spaces-search__form" noValidate onSubmit={handleSubmit}>
@@ -197,7 +205,7 @@ function SpacesPage() {
               </select>
               <p className="spaces-search__hint" id="spaces-floor-hint">
                 {search.building
-                  ? 'Optional. Rooms without a listed floor stay out of a specific floor search.'
+                  ? 'Optional.'
                   : 'Select a building before choosing a floor.'}
               </p>
               {errors.floor && (

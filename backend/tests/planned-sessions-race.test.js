@@ -11,10 +11,8 @@ function findPlannableSlot() {
   for (let offset = 1; offset <= 6; offset += 1) {
     const when = new Date(now.getTime() + offset * 86_400_000);
     const date = when.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-    const zone = { timeZone: 'America/New_York' };
-    const day = when.toLocaleDateString('en-US', { ...zone, weekday: 'long' });
     for (const time of ['10:00', '12:00', '14:00', '16:00']) {
-      for (const room of engine.findAvailableRooms({ day, time }).slice(0, 5)) {
+      for (const room of engine.findAvailableRooms({ date, time }).slice(0, 5)) {
         const window = plannedSessionWindow(engine, room.roomId, { date, time }, now);
         if (window.maxMinutes >= 15) return { roomId: room.roomId, date, time };
       }

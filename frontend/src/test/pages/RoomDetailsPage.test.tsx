@@ -6,7 +6,7 @@ import { AuthProvider } from '../../state/auth'
 import { CheckinsProvider } from '../../state/checkins'
 import { StudentWorkflowProvider } from '../../state/studentWorkflow'
 
-const roomPayload = { _id: 'room-1', room: 'HN 1000', building: 'North Building', floor: 1 }
+const roomPayload = { _id: 'room-1', room: 'HN 1000', building: 'North Building', floor: '1' }
 
 function jsonResponse(body: unknown, ok = true) {
   const text = async () => JSON.stringify(body)

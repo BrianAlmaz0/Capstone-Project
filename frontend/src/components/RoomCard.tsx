@@ -34,7 +34,7 @@ function RoomCard({ room, availabilityDisplay }: RoomCardProps) {
           <p className="room-card__building">{room.building}</p>
         </div>
         <p className="room-card__floor">
-          {room.floor === null ? 'Floor not listed' : `Floor ${room.floor}`}
+          Floor {room.floor}
         </p>
         <span className={availabilityStatusClass(availabilityDisplay)}>
           {availabilityStatusLabel(availabilityDisplay)}

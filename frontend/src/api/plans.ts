@@ -11,6 +11,24 @@ export type NewPlan = {
   durationMinutes: number
 }
 
+export type PlanClassBlock = { startTime: string; endTime: string }
+
+export type PlanDayTimeline = {
+  date: string
+  openTime: string
+  closeTime: string
+  minDurationMinutes: number
+  maxDurationMinutes: number
+  classes: PlanClassBlock[]
+}
+
+export function getPlanDay(roomId: string, date: string) {
+  const query = new URLSearchParams({ date })
+  return apiRequestJson<PlanDayTimeline>(
+    `/api/plans/day/${encodeURIComponent(roomId)}?${query}`,
+  )
+}
+
 export function getPlanWindow(roomId: string, date: string, time: string) {
   const query = new URLSearchParams({ date, time })
   return apiRequestJson<SessionWindow>(

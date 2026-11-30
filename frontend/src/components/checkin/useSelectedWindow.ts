@@ -7,21 +7,28 @@ import { getPlanWindow, getPlannedCount } from '../../api/plans'
 export function useSelectedWindow(
   roomId: string,
   date: string,
-  time: string,
+  time: string | null,
   currentWindow: SessionWindow | null,
   onError: (message: string) => void,
 ) {
   const [laterWindow, setLaterWindow] = useState<SessionWindow | null>(null)
   const [laterCount, setLaterCount] = useState(0)
+  const [loading, setLoading] = useState(false)
   const isNow = time === 'now'
 
   useEffect(() => {
     // Leaving "now" starts the later-time count from zero.
-    if (isNow) return () => setLaterCount(0)
+    if (isNow || !time) {
+      setLaterWindow(null)
+      setLaterCount(0)
+      setLoading(false)
+      return
+    }
     let live = true
+    setLoading(true)
 
     async function loadSelectedWindow() {
-      const data = await getPlanWindow(roomId, date, time)
+      const data = await getPlanWindow(roomId, date, time as string)
       if (!live) return
       setLaterWindow(data)
       // The count is a nicety: if it can't load, show 0 rather than blocking the plan
@@ -33,6 +40,8 @@ export function useSelectedWindow(
 
     loadSelectedWindow().catch((e) => {
       if (live) onError(e instanceof Error ? e.message : 'That time could not be loaded.')
+    }).finally(() => {
+      if (live) setLoading(false)
     })
     return () => {
       live = false
@@ -43,5 +52,6 @@ export function useSelectedWindow(
   return {
     selectedWindow: isNow ? currentWindow : laterWindow,
     plannedCount: isNow ? 0 : laterCount,
+    selectedWindowLoading: !isNow && loading,
   }
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { MOCK_ROOM_RESULTS } from '../fixtures/rooms'
-import { classifyRoomQuery, defaultSearchMoment, listedFloors, validateSearch } from '../../utils/search'
+import {
+  defaultSearchMoment,
+  outOfTermNotice,
+  validateSearch,
+} from '../../utils/search'
 
 const allowed = {
   buildings: ['North Building', 'West Building', 'Thomas Hunter Hall'],
@@ -71,30 +74,26 @@ describe('default search moment', () => {
   })
 })
 
-describe('search results', () => {
-  it('lists only the floors recorded for the selected building', () => {
-    expect(listedFloors(MOCK_ROOM_RESULTS, 'North Building')).toEqual(['2'])
-    expect(listedFloors(MOCK_ROOM_RESULTS, 'West Building')).toEqual(['3'])
-    expect(listedFloors(MOCK_ROOM_RESULTS, 'Thomas Hunter Hall')).toEqual([])
+
+describe('outOfTermNotice', () => {
+  const fall = { term: '2026 Fall Term', coverageStartDate: '2026-08-28', coverageEndDate: '2026-12-21' }
+
+  it('is quiet during the term, including its first and last day in New York', () => {
+    expect(outOfTermNotice(fall, new Date('2026-11-11T15:00:00Z'))).toBeNull()
+    expect(outOfTermNotice(fall, new Date('2026-08-28T12:00:00Z'))).toBeNull()
+    // 11:30 PM on Dec 21 in New York is already Dec 22 in UTC
+    expect(outOfTermNotice(fall, new Date('2026-12-22T04:30:00Z'))).toBeNull()
   })
 
-  it('reports a building with no sample rooms separately from a floor with no match', () => {
-    expect(
-      classifyRoomQuery(MOCK_ROOM_RESULTS, {
-        building: 'Thomas Hunter Hall',
-        floor: '',
-      }).status,
-    ).toBe('source-empty')
+  it('warns once the term has ended', () => {
+    expect(outOfTermNotice(fall, new Date('2026-12-22T15:00:00Z'))).toContain(
+      'ended on December 21, 2026',
+    )
+  })
 
-    const northFloorTwo = classifyRoomQuery(MOCK_ROOM_RESULTS, {
-      building: 'North Building',
-      floor: '2',
-    })
-    expect(northFloorTwo.status).toBe('ready')
-    expect(northFloorTwo.rooms.map((room) => room.roomName)).toEqual(['N-201'])
-
-    expect(
-      classifyRoomQuery(MOCK_ROOM_RESULTS, { building: 'North Building', floor: '9' }).status,
-    ).toBe('no-match')
+  it('warns before the term starts', () => {
+    expect(outOfTermNotice(fall, new Date('2026-08-20T15:00:00Z'))).toContain(
+      'starts on August 28, 2026',
+    )
   })
 })

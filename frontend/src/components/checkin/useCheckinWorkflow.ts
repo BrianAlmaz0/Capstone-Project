@@ -2,17 +2,15 @@ import { useState, type FormEvent, type RefObject } from 'react'
 import { createPlan, cancelPlan, type PlannedSession } from '../../api/plans'
 import { useAuth } from '../../state/auth'
 import {
-  firstBookableSlotToday,
   MIN_PLAN_MINUTES,
   nextSevenDays,
-  timeSlots,
 } from '../../utils/sessionTime'
+import { minutesFromTime } from '../../utils/newYorkTime'
 import { DEFAULT_MINUTES, type CheckinsState, type WorkflowStep } from './types'
 import { useCurrentWindow } from './useCurrentWindow'
 import { useMyPlans } from './useMyPlans'
 import { useSelectedWindow } from './useSelectedWindow'
-
-const FIRST_SLOT = timeSlots[0]
+import { usePlanDayTimeline } from './usePlanDayTimeline'
 
 // Everything the check-in dialog, the later-time planner and the plan list share.
 export function useCheckinWorkflow(
@@ -25,30 +23,43 @@ export function useCheckinWorkflow(
   const [step, setStep] = useState<WorkflowStep>('choice')
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
   const [selectedDate, setSelectedDate] = useState(days[0].date)
-  const [selectedTime, setSelectedTime] = useState('now')
+  const [selectedTime, setSelectedTime] = useState<string | null>('now')
+  const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const currentWindow = useCurrentWindow(roomId)
   const { plans, reloadPlans } = useMyPlans(roomId, token)
-  const { selectedWindow, plannedCount } = useSelectedWindow(
+  const { selectedWindow, plannedCount, selectedWindowLoading } = useSelectedWindow(
     roomId,
     selectedDate,
     selectedTime,
     currentWindow,
     setError,
   )
+  const { timeline: dayTimeline, loading: timelineLoading } = usePlanDayTimeline(
+    roomId,
+    selectedDate,
+    step === 'later',
+    setError,
+  )
   const maxMinutes = selectedWindow?.maxMinutes ?? 0
 
   // Windows shorter than the floor cannot be saved, so leave the duration alone.
-  const minutesFloor = step === 'later' ? MIN_PLAN_MINUTES : 1
-  if (maxMinutes >= minutesFloor && minutes > maxMinutes) {
+  if (step !== 'later' && maxMinutes >= 1 && minutes > maxMinutes) {
     setMinutes(Math.min(DEFAULT_MINUTES, maxMinutes))
   }
 
   const own = checkins.mine?.roomId === roomId
   const hasOtherCheckin = Boolean(checkins.mine && !own)
-  const firstTodayTime = firstBookableSlotToday()
-  const windowIsTooShort = step === 'later' && maxMinutes > 0 && maxMinutes < MIN_PLAN_MINUTES
+  const rangeMinutes = selectedTime && selectedEndTime && selectedTime !== 'now'
+    ? minutesFromTime(selectedEndTime) - minutesFromTime(selectedTime)
+    : 0
+  const windowIsTooShort = step === 'later' && rangeMinutes > 0 && rangeMinutes < MIN_PLAN_MINUTES
+  const rangeIsValid = step === 'later'
+    && rangeMinutes >= MIN_PLAN_MINUTES
+    && rangeMinutes <= (dayTimeline?.maxDurationMinutes ?? 180)
+    && Boolean(selectedWindow)
+    && rangeMinutes <= maxMinutes
   const isClosed = Boolean(currentWindow?.isClosed)
 
   // Recomputed on use so a page left open past midnight never offers yesterday.
@@ -68,6 +79,7 @@ export function useCheckinWorkflow(
     setStep('choice')
     setSelectedDate(fresh[0].date)
     setSelectedTime('now')
+    setSelectedEndTime(null)
     setMinutes(liveMinutes())
     dialogRef.current?.showModal()
   }
@@ -79,6 +91,7 @@ export function useCheckinWorkflow(
   function chooseNow() {
     setStep('now')
     setSelectedTime('now')
+    setSelectedEndTime(null)
     setMinutes(liveMinutes())
     setError('')
   }
@@ -87,13 +100,9 @@ export function useCheckinWorkflow(
     const fresh = refreshDays()
     setStep('later')
     setError('')
-    if (firstTodayTime) {
-      setSelectedDate(fresh[0].date)
-      setSelectedTime(firstTodayTime)
-    } else {
-      setSelectedDate(fresh[1].date)
-      setSelectedTime(FIRST_SLOT)
-    }
+    setSelectedDate(fresh[0].date)
+    setSelectedTime(null)
+    setSelectedEndTime(null)
     setMinutes(DEFAULT_MINUTES)
   }
 
@@ -103,14 +112,15 @@ export function useCheckinWorkflow(
   }
 
   function selectDay(index: number) {
-    const startTime = index === 0 ? firstTodayTime : FIRST_SLOT
     setSelectedDate(days[index].date)
-    setSelectedTime(startTime ?? FIRST_SLOT)
+    setSelectedTime(null)
+    setSelectedEndTime(null)
     setError('')
   }
 
-  function selectTime(time: string) {
-    setSelectedTime(time)
+  function selectRange(start: string, end: string) {
+    setSelectedTime(start)
+    setSelectedEndTime(end)
     setError('')
   }
 
@@ -129,8 +139,13 @@ export function useCheckinWorkflow(
   async function saveSelection() {
     if (step === 'now') {
       await checkins.save(roomId, minutes)
-    } else if (step === 'later' && token) {
-      const plan = { roomId, date: selectedDate, time: selectedTime, durationMinutes: minutes }
+    } else if (step === 'later' && token && selectedTime && rangeIsValid) {
+      const plan = {
+        roomId,
+        date: selectedDate,
+        time: selectedTime,
+        durationMinutes: rangeMinutes,
+      }
       await createPlan(token, plan)
       await reloadPlans()
     }
@@ -168,16 +183,21 @@ export function useCheckinWorkflow(
     setMinutes,
     selectedDate,
     selectedTime,
+    selectedEndTime,
     error,
     busy,
     currentWindow,
     selectedWindow,
+    selectedWindowLoading,
+    dayTimeline,
+    timelineLoading,
     plannedCount,
     plans,
     own,
     hasOtherCheckin,
-    firstTodayTime,
     windowIsTooShort,
+    rangeMinutes,
+    rangeIsValid,
     isClosed,
     openDialog,
     closeDialog,
@@ -185,7 +205,7 @@ export function useCheckinWorkflow(
     chooseLater,
     backToChoice,
     selectDay,
-    selectTime,
+    selectRange,
     handleSubmit,
     arriveForPlan,
     cancelPlanned,

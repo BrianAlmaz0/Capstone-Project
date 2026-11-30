@@ -48,7 +48,7 @@ test('requireAuth rejects a missing or malformed header with "Not logged in"', (
   for (const header of [undefined, '', 'Bearer', 'Bearer ', `Basic ${sign()}`, sign()]) {
     const result = run(requireAuth, header);
     assert.equal(result.status, 401);
-    assert.deepEqual(result.body, { error: 'Not logged in' });
+    assert.deepEqual(result.body, { error: 'Not logged in', code: 'AUTH_REQUIRED' });
     assert.equal(result.nextCalled, false);
   }
 });
@@ -64,7 +64,7 @@ test('requireAuth rejects bad, expired, wrongly signed and wrong-algorithm token
   for (const token of tokens) {
     const result = run(requireAuth, `Bearer ${token}`);
     assert.equal(result.status, 401);
-    assert.deepEqual(result.body, { error: 'Invalid or expired token' });
+    assert.deepEqual(result.body, { error: 'Invalid or expired token', code: 'AUTH_REQUIRED' });
     assert.equal(result.nextCalled, false);
     assert.equal(result.req.user, undefined);
   }

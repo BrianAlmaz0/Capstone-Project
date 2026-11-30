@@ -2,7 +2,11 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import requireAuth from '../middleware/requireAuth.js';
 import { engine } from './availability.js';
-import { plannedSessionWindow, validatePlannedDuration } from '../services/planned-sessions.js';
+import {
+  plannedDayTimeline,
+  plannedSessionWindow,
+  validatePlannedDuration,
+} from '../services/planned-sessions.js';
 import { cleanRoomId, toObjectId } from '../utils.js';
 
 const publicPlan = plan => ({
@@ -40,6 +44,15 @@ export default function plannedSessionsRouter(db) {
     legacyHeaders: false,
     keyGenerator: req => req.user.userId,
     message: { error: 'Too many plan changes. Please wait a minute.' },
+  });
+
+  router.get('/day/:roomId', (req, res) => {
+    try {
+      const roomId = cleanRoomId(req.params.roomId) ?? '';
+      res.json(plannedDayTimeline(engine, roomId, String(req.query.date || '')));
+    } catch (error) {
+      res.status(400).json({ error: error.message, code: error.code });
+    }
   });
 
   router.get('/window/:roomId', (req, res) => {

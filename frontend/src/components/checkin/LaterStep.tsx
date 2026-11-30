@@ -1,17 +1,19 @@
 import type { CheckinWorkflow } from './useCheckinWorkflow'
-import DurationPicker from './DurationPicker'
 import LaterTimePicker from './LaterTimePicker'
-import { MIN_PLAN_MINUTES } from '../../utils/sessionTime'
+import { MIN_PLAN_MINUTES, newYorkNow } from '../../utils/sessionTime'
+import { OPEN_MINUTES } from '../../utils/newYorkTime'
 
 type LaterStepProps = { workflow: CheckinWorkflow }
 
 export default function LaterStep({ workflow }: LaterStepProps) {
   const { selectedWindow, busy, error } = workflow
-  const maxMinutes = selectedWindow?.maxMinutes || 0
-  const availability = selectedWindow
-    ? `This time is available for up to ${selectedWindow.maxMinutes} minutes `
-      + 'before the next class or 11:00 PM.'
-    : 'Checking the class schedule…'
+  const now = newYorkNow()
+  const minimumStartMinutes = workflow.selectedDate === now.date
+    ? Math.min(23 * 60, now.minutes + 6)
+    : OPEN_MINUTES
+  const rangeExceedsWindow = Boolean(
+    selectedWindow && workflow.rangeMinutes > selectedWindow.maxMinutes,
+  )
 
   return <>
     <button className="checkin-back" type="button" onClick={workflow.backToChoice}>
@@ -25,23 +27,28 @@ export default function LaterStep({ workflow }: LaterStepProps) {
     <LaterTimePicker
       days={workflow.days}
       selectedDate={workflow.selectedDate}
-      selectedTime={workflow.selectedTime}
-      firstTodayTime={workflow.firstTodayTime}
+      selectedStart={workflow.selectedTime === 'now' ? null : workflow.selectedTime}
+      selectedEnd={workflow.selectedEndTime}
+      timeline={workflow.dayTimeline}
+      timelineLoading={workflow.timelineLoading}
+      minimumStartMinutes={minimumStartMinutes}
       selectedWindow={selectedWindow}
       plannedCount={workflow.plannedCount}
       onSelectDay={workflow.selectDay}
-      onSelectTime={workflow.selectTime}
+      onSelectRange={workflow.selectRange}
     />
-    <DurationPicker
-      minutes={workflow.minutes}
-      maxMinutes={maxMinutes}
-      minAllowed={MIN_PLAN_MINUTES}
-      inputLabel="Planned duration in minutes"
-      onChange={workflow.setMinutes}
-    />
-    <p>{availability}</p>
+    {!workflow.selectedTime && !workflow.timelineLoading && <p>
+      Select a start and end time on the bar to continue.
+    </p>}
+    {workflow.selectedWindowLoading && <p>Checking the selected time…</p>}
+    {workflow.rangeIsValid && <p>
+      Your selected time is available before the next class or 11:00 PM.
+    </p>}
     {workflow.windowIsTooShort && <p role="alert">
-      Less than 15 minutes are free at this time. Choose another time.
+      Choose a range of at least {MIN_PLAN_MINUTES} minutes.
+    </p>}
+    {rangeExceedsWindow && <p role="alert">
+      This range runs into a class. Choose an earlier end time.
     </p>}
     {selectedWindow && !selectedWindow.maxMinutes && <p role="alert">
       You cannot plan a check-in at this time because a class is scheduled in the room.
@@ -49,7 +56,7 @@ export default function LaterStep({ workflow }: LaterStepProps) {
     {error && <p role="alert">{error}</p>}
     <div className="checkin-actions checkin-actions--final">
       <button type="button" disabled={busy} onClick={workflow.closeDialog}>Cancel</button>
-      <button disabled={busy || !maxMinutes || workflow.windowIsTooShort}>
+      <button disabled={busy || !workflow.rangeIsValid}>
         {busy ? 'Saving…' : 'Save later check-in'}
       </button>
     </div>

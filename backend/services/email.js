@@ -24,25 +24,40 @@ export function checkEmailConfig() {
   console.log(`Email: ${PROVIDER}`);
 }
 
+// What each kind of code is for: [label in the terminal, first line, why they might ignore it]
+const PURPOSES = {
+  verify: ['Verification code', 'Your verification code is', "If you didn't sign up for Hunter Study Spaces"],
+  reset: ['Password reset code', 'Your password reset code is', "If you didn't ask to reset your password"],
+};
+
 // Returns true if the code was delivered, false if sending failed. Never throws, so a mail
 // problem can't break signup: the user can ask for a new code with /api/auth/resend-code.
-export async function sendVerificationCode(email, code, minutesValid) {
+export function sendVerificationCode(email, code, minutesValid) {
+  return sendCode('verify', email, code, minutesValid);
+}
+
+// Same as sendVerificationCode, for /api/auth/forgot-password
+export function sendPasswordResetCode(email, code, minutesValid) {
+  return sendCode('reset', email, code, minutesValid);
+}
+
+async function sendCode(purpose, email, code, minutesValid) {
+  const [label, intro, ignoreIf] = PURPOSES[purpose];
   if (PROVIDER === 'console' || process.env.NODE_ENV !== 'production') {
-    console.log(`[email] Verification code for ${email}: ${code}`);
+    console.log(`[email] ${label} for ${email}: ${code}`);
   }
   if (PROVIDER === 'console') return true;
 
+  const footer = `It expires in ${minutesValid} minutes. ${ignoreIf}, ignore this email.`;
   try {
     await sendWithGmail({
       to: email,
       subject: `Your Hunter Study Spaces code: ${code}`,
-      text:
-        `Your verification code is ${code}\n\n` +
-        `It expires in ${minutesValid} minutes. If you didn't sign up for Hunter Study Spaces, ignore this email.`,
+      text: `${intro} ${code}\n\n${footer}`,
       html:
-        `<p>Your verification code is</p>` +
+        `<p>${intro}</p>` +
         `<p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p>` +
-        `<p>It expires in ${minutesValid} minutes. If you didn't sign up for Hunter Study Spaces, ignore this email.</p>`,
+        `<p>${footer}</p>`,
     });
     return true;
   } catch (err) {
