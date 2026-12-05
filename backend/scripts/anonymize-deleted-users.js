@@ -4,7 +4,8 @@
 
   What it does:
    1. Collects every user id found in roomUpdates, roomUpdateLikes, roomUpdateReports,
-      plannedSessions and checkins.
+      plannedSessions, checkins
+      and checkinLog.
    2. Keeps the ids that belong to no existing user and don't start with "deleted-" yet.
    3. Prints how many documents each collection has for those ids, and how many posts
       still show a name although their author is gone.
@@ -30,11 +31,13 @@ const APPLY = process.argv.includes('--apply');
 // Every place a user id is stored: [collection, field]
 const USER_ID_FIELDS = [
   ['roomUpdates', 'authorId'],
+  ['roomUpdates', 'deletedBy'],
   ['roomUpdateLikes', 'userId'],
   ['roomUpdateReports', 'userId'],
   ['roomUpdateReports', 'resolvedBy'],
   ['plannedSessions', 'userId'],
   ['checkins', '_id'],
+  ['checkinLog', 'userId'],
 ];
 
 async function main() {

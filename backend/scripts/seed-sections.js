@@ -2,14 +2,18 @@
   Usage: npm run seed:sections   (run npm run seed:rooms first)
 
   What it does:
-   1. Reads web-scraper/data/hunter-all-subjects-schedule.json and the term from scrape-summary.json,
-      and converts each record to a section document with its dates and times parsed.
+   1. Reads web-scraper/data/hunter-all-subjects-schedule.json and the terms in
+      scrape-summary.json, and converts each record to a section document with its dates and
+      times parsed. The file can hold several terms.
    2. Looks up each section's room in the `rooms` collection and stops if any room is missing.
-   3. Replaces all of that term's sections in one transaction, so readers never see it half done.
+   3. Replaces the sections of each term in the file, one transaction per term, so readers never
+      see a term half done. Terms that are not in the file are left alone.
    4. Creates the indexes on the `sections` collection.
 */
 
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
 
 // Settings
@@ -29,8 +33,7 @@ const DAYS_AND_TIMES_RE = /^((?:Mo|Tu|We|Th|Fr|Sa|Su)+) (\d{1,2}:\d{2}[AP]M) - (
 const TIME_RE = /^(\d{1,2}):(\d{2})([AP]M)$/;
 
 async function main() {
-  const term = loadTerm();
-  const sections = loadSectionsFromFile(term);
+  const sectionsByTerm = loadSectionsFromFile();
 
   const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await client.connect();
@@ -39,16 +42,18 @@ async function main() {
     const db = client.db();
     const collection = db.collection('sections');
 
-    const canContinue = await addRoomIds(db.collection('rooms'), sections);
+    const allSections = [...sectionsByTerm.values()].flat();
+    const canContinue = await addRoomIds(db.collection('rooms'), allSections);
     if (!canContinue) return;
 
-    const counts = await saveSections(client, collection, term, sections);
-
+    const results = await saveAllTerms(client, collection, sectionsByTerm);
     await createIndexes(collection);
-
-    console.log(
-      `Sections (${term}): ${sections.length} in file, ${counts.removed} old removed, ${counts.added} added`,
-    );
+    for (const { term, sections, counts } of results) {
+      console.log(
+        `Sections (${term}): ${sections} in file, ${counts.removed} old removed, ` +
+          `${counts.added} added`,
+      );
+    }
   } finally {
     await client.close();
   }
@@ -56,46 +61,50 @@ async function main() {
 
 // Step 1: read and convert the scraper's data
 
-function loadTerm() {
+function loadSectionsFromFile() {
   const summary = JSON.parse(readFileSync(SUMMARY_FILE, 'utf8'));
-  if (summary.complete !== true) {
-    throw new Error('scrape-summary.json says the scrape is not complete. Not loading it.');
-  }
-  if (typeof summary.term !== 'string' || !summary.term) {
-    throw new Error('scrape-summary.json has no term');
-  }
-  return summary.term;
-}
-
-function loadSectionsFromFile(term) {
   const records = JSON.parse(readFileSync(SCHEDULE_FILE, 'utf8'));
-  return records.map((record) => toSection(record, term));
+  return buildSectionsByTerm(records, summary);
 }
 
-// Not used yet. The current data has 20 records that are identical to an earlier one, probably
-// cross-listed courses whose only difference is the classNumber the old scraper didn't read.
-// They're kept for now; once classNumber is filled in they'll differ and this won't be needed.
-// To skip them instead, use this version (and print `duplicates` in main()):
-//
-// function loadSectionsFromFile(term) {
-//   const records = JSON.parse(readFileSync(SCHEDULE_FILE, 'utf8'));
-//   const seen = new Set();
-//   const sections = [];
-//   for (const record of records) {
-//     const key = JSON.stringify(record);
-//     if (seen.has(key)) continue;
-//     seen.add(key);
-//     sections.push(toSection(record, term));
-//   }
-//   return { sections, duplicates: records.length - sections.length };
-// }
+// Groups the records by term: Map of term -> section documents, in the summary's order.
+// Throws if a term is incomplete or a record belongs to a term the summary does not list.
+export function buildSectionsByTerm(records, summary) {
+  if (!Array.isArray(summary?.terms) || summary.terms.length === 0) {
+    throw new Error('scrape-summary.json has no terms');
+  }
+  const byTerm = new Map();
+  for (const entry of summary.terms) {
+    if (typeof entry.term !== 'string' || !entry.term) {
+      throw new Error('scrape-summary.json has a term without a name');
+    }
+    if (entry.complete !== true) {
+      throw new Error(`scrape-summary.json says ${entry.term} is not complete. Not loading it.`);
+    }
+    byTerm.set(entry.term, []);
+  }
+  for (const record of records) {
+    const sections = byTerm.get(record.term);
+    if (!sections) {
+      throw new Error(
+        `Section ${record.classNumber} has a term that is not in the summary: ${record.term}`,
+      );
+    }
+    sections.push(toSection(record));
+  }
+  return byTerm;
+}
 
 // Converts one scraper record into a section document (roomId is added in step 2).
 // Throws on anything unexpected rather than storing bad data.
-function toSection(record, term) {
-  const { subjectCode, subjectName, classNumber, section, courseTopic, instructionMode, instructor, room } =
-    record;
+export function toSection(record) {
+  const {
+    term, subjectCode, subjectName, classNumber, section, courseTopic, instructionMode, instructor,
+    room,
+  } = record;
   const where = `${subjectCode} ${section} (${room})`;
+
+  if (typeof term !== 'string' || !term) throw new Error(`Bad term for ${where}`);
 
   for (const [field, value] of Object.entries({ subjectCode, subjectName, section, courseTopic, room })) {
     if (typeof value !== 'string' || !value) {
@@ -180,7 +189,7 @@ function toMinutes(time, where) {
 // Step 2: link each section to its room
 
 // Returns true if the seed can continue, false if it should stop.
-async function addRoomIds(roomsCollection, sections) {
+export async function addRoomIds(roomsCollection, sections) {
   const rooms = await roomsCollection.find({}, { projection: { room: 1 } }).toArray();
   const roomIdByName = new Map(rooms.map((room) => [room.room, room._id]));
 
@@ -202,13 +211,25 @@ async function addRoomIds(roomsCollection, sections) {
 
 // Step 3: write the sections
 
+// Replaces each term in the map, one transaction per term. Other terms are not touched.
+export async function saveAllTerms(client, collection, sectionsByTerm) {
+  const results = [];
+  for (const [term, sections] of sectionsByTerm) {
+    const counts = await saveSections(client, collection, term, sections);
+    results.push({ term, sections: sections.length, counts });
+  }
+  return results;
+}
+
 // Deletes the term's old sections and inserts the new ones together, so a failure changes nothing.
-async function saveSections(client, collection, term, sections) {
+export async function saveSections(client, collection, term, sections) {
   const session = client.startSession();
   try {
     return await session.withTransaction(async () => {
       const removed = await collection.deleteMany({ term }, { session });
-      const added = await collection.insertMany(sections, { session });
+      const added = sections.length
+        ? await collection.insertMany(sections, { session })
+        : { insertedCount: 0 };
       return { removed: removed.deletedCount, added: added.insertedCount };
     });
   } finally {
@@ -216,11 +237,13 @@ async function saveSections(client, collection, term, sections) {
   }
 }
 
-async function createIndexes(collection) {
+export async function createIndexes(collection) {
   // Finding the sections in a room on a given day (availability)
   await collection.createIndex({ roomId: 1, 'meetings.days': 1 });
   // Replacing one term's sections on a reseed
   await collection.createIndex({ term: 1 });
 }
 
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

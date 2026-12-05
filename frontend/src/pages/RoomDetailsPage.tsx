@@ -43,7 +43,6 @@ function RoomDetailsPage() {
   }, [roomId, roomsById])
   const room = roomId ? roomsById[roomId] ?? (loadedRoom?.id === roomId ? loadedRoom : undefined) : undefined
   const isLoading = Boolean(roomId) && !room && missingRoomId !== roomId
-  const hasOptionalDetails = room?.capacity !== undefined || (room?.features?.length ?? 0) > 0
   const availabilityDisplay = toAvailabilityDisplay(
     search.submitted,
     room ? availabilityByRoomId[room.id] ?? null : null,
@@ -74,27 +73,13 @@ function RoomDetailsPage() {
             </header>
 
             <p className="room-card__floor">
-              {room.floor === null ? 'Floor not listed' : `Floor ${room.floor}`}
+              Floor {room.floor}
             </p>
 
             <div className={`room-card__availability-summary ${availabilityTone}`}>
               <AvailabilitySummary display={availabilityDisplay} variant="detail" />
             </div>
 
-            {hasOptionalDetails && <dl className="room-details__facts">
-              {room.capacity !== undefined && (
-                <div>
-                  <dt>Capacity</dt>
-                  <dd>{room.capacity}</dd>
-                </div>
-              )}
-              {room.features && room.features.length > 0 && (
-                <div>
-                  <dt>Features</dt>
-                  <dd>{room.features.join(', ')}</dd>
-                </div>
-              )}
-            </dl>}
 
             {!freeForRestOfDay && room.schedule !== undefined && <RoomSchedule room={room} />}
             <RoomCheckin roomId={room.id} />

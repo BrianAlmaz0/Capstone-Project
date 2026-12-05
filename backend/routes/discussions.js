@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { rateLimit } from 'express-rate-limit';
-import requireAuth from '../middleware/requireAuth.js';
+import requireAuth, { AUTH_REQUIRED } from '../middleware/requireAuth.js';
 import optionalAuth from '../middleware/optionalAuth.js';
 import { engine } from './availability.js';
 import { cleanRoomId } from '../utils.js';
@@ -38,19 +38,14 @@ export function publicAuthorName(name) {
   return `${words[0]} ${lastInitial}.`;
 }
 
-export default function discussionsRouter(db) {
+export default function discussionsRouter(db, roomEngine = engine) {
   const router = Router();
   const posts = db.collection('roomUpdates');
   const likes = db.collection('roomUpdateLikes');
   const reports = db.collection('roomUpdateReports');
-  const moderators = new Set(
-    (process.env.MODERATOR_EMAILS || '')
-      .split(',')
-      .map(s => s.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const isModerator = req => moderators.has(req.user?.email?.toLowerCase());
-
+  const isAdmin = async req => Boolean(req.user?.email) && Boolean(await db.collection('users').findOne({
+    email: req.user.email.toLowerCase(), role: 'admin', status: { $ne: 'suspended' },
+  }, { projection: { _id: 1 } }));
   function id(value) {
     const isObjectIdString = typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
     return isObjectIdString ? new ObjectId(value) : null;
@@ -67,7 +62,7 @@ export default function discussionsRouter(db) {
   // Public reading; a valid token adds like/owner flags, a bad or expired one is ignored.
   router.use(optionalAuth);
   router.get('/moderation', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    if (!(await isAdmin(req))) return res.status(403).json({ error: 'Administrator access required.' });
     const items = await reports.aggregate([
       { $match: { resolvedAt: null } },
       { $sort: { createdAt: -1 } },
@@ -87,16 +82,27 @@ export default function discussionsRouter(db) {
     res.json({ items });
   }));
   router.patch('/moderation/:reportId', requireAuth, wrap(async (req, res) => {
-    if (!isModerator(req)) return res.status(403).json({ error: 'Moderator access required.' });
+    if (!(await isAdmin(req))) return res.status(403).json({ error: 'Administrator access required.' });
     const reportId = id(req.params.reportId);
     if (!reportId) return res.status(400).json({ error: 'Invalid report.' });
+    const notFound = () => res.status(404).json({ error: 'Report not found or already resolved.' });
+    const report = await reports.findOne({ _id: reportId, resolvedAt: null });
+    if (!report) return notFound();
+    // The browser removes the post first, then resolves the report. So the outcome is
+    // "removed" only if someone other than the author deleted the post; else "dismissed".
+    const post = await posts.findOne({ _id: report.postId });
+    const removed = Boolean(post?.deletedAt && post.deletedBy && post.deletedBy !== post.authorId);
     const result = await reports.updateOne(
       { _id: reportId, resolvedAt: null },
-      { $set: { resolvedAt: new Date(), resolvedBy: req.user.userId } },
+      {
+        $set: {
+          resolvedAt: new Date(),
+          resolvedBy: req.user.userId,
+          outcome: removed ? 'removed' : 'dismissed',
+        },
+      },
     );
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ error: 'Report not found or already resolved.' });
-    }
+    if (result.matchedCount === 0) return notFound();
     res.status(204).end();
   }));
   router.get('/room/:roomId', wrap(async (req, res) => {
@@ -163,8 +169,8 @@ export default function discussionsRouter(db) {
     res.json({
       items: page,
       hasMore: items.length > 20,
-      isModerator: isModerator(req),
-      reportingEnabled: moderators.size > 0,
+      isModerator: await isAdmin(req),
+      reportingEnabled: true,
     });
   }));
   // Scoped to the write prefixes so unknown paths fall through to the app's 404.
@@ -189,13 +195,13 @@ export default function discussionsRouter(db) {
     const roomId = cleanRoomId(req.params.roomId) ?? '';
     let content;
     try {
-      engine.getRoomSchedule({ roomId, day: 'Monday', time: '00:00' });
+      if (!roomEngine.hasRoom(roomId)) throw new Error(`unknown room ID: ${roomId}`);
       content = validatePost(req.body);
     } catch (e) {
       return res.status(400).json({ error: e.message });
     }
     const user = await db.collection('users').findOne({ _id: id(req.user.userId) });
-    if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
+    if (!user) return res.status(401).json({ error: 'Account no longer exists.', code: AUTH_REQUIRED });
     const result = await posts.insertOne({
       ...content,
       roomId,
@@ -204,6 +210,7 @@ export default function discussionsRouter(db) {
       createdAt: new Date(),
       editedAt: null,
       deletedAt: null,
+      deletedBy: null,
     });
     res.status(201).json({ id: result.insertedId });
   }));
@@ -237,10 +244,14 @@ export default function discussionsRouter(db) {
     res.status(204).end();
   }));
   router.delete('/post/:postId', wrap(async (req, res) => {
-    if (req.post.authorId !== req.user.userId && !isModerator(req)) {
+    if (req.post.authorId !== req.user.userId && !(await isAdmin(req))) {
       return res.status(403).json({ error: 'You can only delete your own updates.' });
     }
-    await posts.updateOne({ _id: req.post._id }, { $set: { deletedAt: new Date() } });
+    // The deletedAt filter keeps the first deleter if two requests race.
+    await posts.updateOne(
+      { _id: req.post._id, deletedAt: null },
+      { $set: { deletedAt: new Date(), deletedBy: req.user.userId } },
+    );
     res.status(204).end();
   }));
   router.put('/post/:postId/like', wrap(async (req, res) => {
@@ -260,9 +271,6 @@ export default function discussionsRouter(db) {
     res.status(204).end();
   }));
   router.post('/post/:postId/report', wrap(async (req, res) => {
-    if (!moderators.size) {
-      return res.status(503).json({ error: 'Report review is not configured yet.' });
-    }
     const reason = req.body?.reason;
     if (typeof reason !== 'string' || !reason.trim() || reason.length > 300) {
       return res.status(400).json({ error: 'Provide a reason up to 300 characters.' });
@@ -278,8 +286,9 @@ export default function discussionsRouter(db) {
     }
     res.status(204).end();
   }));
-  router.use((error, _req, res, _next) => {
-    console.error('Room updates request failed:', error.name);
+  router.use((error, req, res, _next) => {
+    // The full error stays in the server log; the student only gets the generic message
+    console.error(`${req.method} ${req.originalUrl} failed:`, error);
     res.status(500).json({ error: 'Room updates are temporarily unavailable. Please retry.' });
   });
   return router;

@@ -31,18 +31,21 @@ const fixtureSections = [
 
 const fixtureSummary = {
   institution: 'Hunter College',
-  term: '2026 Fall Term',
-  scrapedAt: '2026-10-04T06:35:24.504Z',
-  totalSectionsParsed: fixtureSections.length,
   totalRooms: fixtureRooms.length,
-  complete: true,
+  terms: [{
+    term: '2026 Fall Term',
+    scrapedAt: '2026-10-04T06:35:24.504Z',
+    complete: true,
+    failedSubjects: [],
+    totalSectionsParsed: fixtureSections.length,
+  }],
 };
 
-const engine = createAvailabilityEngine({
-  sections: fixtureSections,
-  rooms: fixtureRooms,
-  summary: fixtureSummary,
-});
+// A day-only query means the next such weekday on or after this Monday.
+const engine = createAvailabilityEngine(
+  { sections: fixtureSections, rooms: fixtureRooms, summary: fixtureSummary },
+  { today: '2026-10-05' },
+);
 
 test('parses noon, midnight, 24-hour times, and combined CUNY day codes', () => {
   assert.equal(parseDisplayTime('12:00AM'), 0);
@@ -155,7 +158,10 @@ test('rejects incomplete and mismatched dataset files', () => {
     () => createAvailabilityEngine({
       sections: fixtureSections,
       rooms: fixtureRooms,
-      summary: { ...fixtureSummary, complete: false },
+      summary: {
+        ...fixtureSummary,
+        terms: [{ ...fixtureSummary.terms[0], complete: false }],
+      },
     }),
     'INCOMPLETE_DATASET',
   );
@@ -166,6 +172,25 @@ test('rejects incomplete and mismatched dataset files', () => {
       summary: { ...fixtureSummary, totalRooms: 99 },
     }),
     'DATASET_COUNT_MISMATCH',
+  );
+  assertError(
+    () => createAvailabilityEngine({
+      sections: fixtureSections,
+      rooms: fixtureRooms,
+      summary: {
+        ...fixtureSummary,
+        terms: [{ ...fixtureSummary.terms[0], totalSectionsParsed: 1 }],
+      },
+    }),
+    'DATASET_COUNT_MISMATCH',
+  );
+  assertError(
+    () => createAvailabilityEngine({
+      sections: [{ ...fixtureSections[0], term: 'Unlisted Term' }, ...fixtureSections.slice(1)],
+      rooms: fixtureRooms,
+      summary: fixtureSummary,
+    }),
+    'INVALID_SECTION',
   );
 });
 
@@ -178,7 +203,7 @@ test('normalizes the complete October 4 dataset without errors', () => {
   assert.equal(normalized.sections.length, 846);
   assert.equal(normalized.rooms.length, 218);
   assert.ok(normalized.sections.every((item) => item.classNumber && item.meetingBlocks.length));
-  assert.equal(normalized.summary.term, '2026 Fall Term');
+  assert.deepEqual(normalized.terms.map((item) => item.term), ['2026 Fall Term']);
 });
 
 function room(name, building, floor) {
@@ -187,12 +212,14 @@ function room(name, building, floor) {
     building,
     floor,
     normalizedRoomName: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    sourceTerm: '2026 Fall Term',
+    firstSeenTerm: '2026 Fall Term',
+    lastSeenTerm: '2026 Fall Term',
   };
 }
 
 function section(classNumber, roomName, daysAndTimes, courseTopic) {
   return {
+    term: '2026 Fall Term',
     subjectCode: 'TEST',
     subjectName: 'Test Subject',
     classNumber,

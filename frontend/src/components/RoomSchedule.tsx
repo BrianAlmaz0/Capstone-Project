@@ -5,7 +5,7 @@ function RoomSchedule({ room }: { room: RoomResult }) {
   return (
     <section className="room-card__schedule" aria-label={`${room.roomName} schedule`}>
       <div className="room-card__schedule-heading">
-        <h4>Today’s classes</h4>
+        <h4>Classes that day</h4>
         <span>{room.schedule?.length ?? 0}</span>
       </div>
       {room.schedule && room.schedule.length > 0 ? (

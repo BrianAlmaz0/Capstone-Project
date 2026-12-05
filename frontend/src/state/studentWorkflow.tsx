@@ -91,7 +91,9 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
           ...current,
           ...Object.fromEntries(rooms.map((room) => [room.id, room])),
         }))
-        setAvailabilityByRoomId((current) => ({ ...current, ...availability }))
+        // Replaced, not merged: every entry is labelled with the latest search's day and time,
+        // so an entry left over from an earlier search would describe the wrong moment
+        setAvailabilityByRoomId({ ...availability })
       },
       favoriteIds,
       isFavorite: (roomId) => favoriteIds.includes(roomId),

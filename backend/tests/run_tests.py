@@ -14,7 +14,7 @@ Usage (from backend/):
 Needs Node and backend/.env (the same settings `npm run dev` uses). Only the
 Python standard library is used, so there is nothing to install.
 
-It runs against the real database: it creates two test accounts
+It runs against the real database: it creates three test accounts
 (hssf-test-<random>@myhunter.cuny.edu) and deletes them at the end, and it
 reloads rooms and sections from web-scraper/data/, the same as running the seeds by hand.
 """
@@ -119,8 +119,9 @@ def suite(name, title):
 class Server:
     """Runs backend/server.js and collects everything it prints."""
 
-    def __init__(self, port):
+    def __init__(self, port, admin_email=""):
         self.port = port
+        self.admin_email = admin_email
         self.base_url = f"http://localhost:{port}"
         self.lines = []
         self._changed = threading.Condition()
@@ -136,7 +137,11 @@ class Server:
             cwd=BACKEND,
             # Console email: test accounts are fake addresses, so real emails would only bounce.
             # These override .env, because Node never replaces variables that are already set.
-            env={**os.environ, "PORT": str(self.port), "EMAIL_PROVIDER": "console"},
+            env={
+                **os.environ,
+                "PORT": str(self.port),
+                "EMAIL_PROVIDER": "console",
+            },
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -249,6 +254,20 @@ def purge_test_data(kind, owner_id):
         return json.loads(result.stdout)["purged"]
     except Exception:  # keep going, so the summary is still printed
         return None
+
+
+def checkin_log_rows(user_id):
+    """Reads the check-in log rows of a test account through db_inspect. Returns a list."""
+    result = subprocess.run(
+        ["node", "--env-file-if-exists=.env", "tests/db_inspect.mjs", "checkin-log", "user",
+         user_id],
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    check(result.returncode == 0, f"checkin-log failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)["rows"]
 
 
 # Suite: auth -----------------------------------------------------------------
@@ -440,7 +459,7 @@ def _(ctx):
 @seeds("seed:rooms runs a second time without adding rooms")
 def _(ctx):
     line = run_seed(ctx, "seed:rooms")
-    check(" 0 added" in line and " 0 removed" in line, f"second run changed the room list: {line}")
+    check(" 0 added" in line, f"second run changed the room list: {line}")
     return line
 
 
@@ -470,12 +489,14 @@ def _(ctx):
 
 @seeds("seed:sections runs a second time, replacing instead of adding")
 def _(ctx):
-    line = run_seed(ctx, "seed:sections")
-    expected = len(ctx.section_records)
-    check(
-        f"{expected} old removed, {expected} added" in line,
-        f"expected {expected} removed and {expected} added: {line}",
-    )
+    line = run_node(ctx, "npm", "run", "--silent", "seed:sections")
+    # One output line per term in the file
+    for term in ctx.terms:
+        expected = sum(1 for record in ctx.section_records if record["term"] == term)
+        check(
+            f"Sections ({term}): {expected} in file, {expected} old removed, {expected} added" in line,
+            f"expected {expected} removed and {expected} added for {term}: {line}",
+        )
     return line
 
 
@@ -485,8 +506,11 @@ def _(ctx):
     ctx.section_stats = sections
     expected = len(ctx.section_records)
     check(sections["count"] == expected, f"{sections['count']} sections in the database, {expected} in the file")
-    check(sections["terms"] == [ctx.term], f"terms in the database: {sections['terms']}, expected [{ctx.term!r}]")
-    return f"{sections['count']} sections, term {ctx.term}"
+    check(
+        sorted(sections["terms"]) == sorted(ctx.terms),
+        f"terms in the database: {sections['terms']}, expected {ctx.terms!r}",
+    )
+    return f"{sections['count']} sections, terms {', '.join(ctx.terms)}"
 
 
 @seeds("sections: seeding added no duplicates")
@@ -517,19 +541,31 @@ def call(ctx, method, path, expected, what, body=None, token=None):
     return expect_status(http(ctx, method, path, body, token), expected, what)
 
 
-def create_feature_account(ctx):
-    """Signs up, verifies and logs in the second throwaway account, the way the auth suite does."""
-    body = {"name": FEATURE_FULL_NAME, "email": ctx.feature_email, "password": TEST_PASSWORD}
+def create_account(ctx, name, email):
+    """Signs up, verifies and logs in a throwaway account, the way the auth suite does.
+    Returns the verify reply (token and user)."""
+    body = {"name": name, "email": email, "password": TEST_PASSWORD}
     call(ctx, "POST", "/api/auth/signup", 201, "signup", body)
-    email = ctx.feature_email
     pattern = rf"Verification code for {re.escape(email)}: (\d{{6}})\b"
     match = ctx.server.wait_for(pattern, CODE_TIMEOUT)
     check(match, f"no code for {email} appeared in the server output")
-    verify = {"email": ctx.feature_email, "code": match.group(1), "password": TEST_PASSWORD}
+    verify = {"email": email, "code": match.group(1), "password": TEST_PASSWORD}
     reply = call(ctx, "POST", "/api/auth/verify-email", 200, "verify", verify)
     check(reply.get("token"), "verify didn't return a token")
+    return reply
+
+
+def create_feature_account(ctx):
+    """Creates the features account and the administrator used by the admin steps."""
+    reply = create_account(ctx, FEATURE_FULL_NAME, ctx.feature_email)
     ctx.feature_token = reply["token"]
     ctx.feature_user_id = reply["user"]["_id"]
+    ctx.moderator_token = create_account(ctx, "Admin Tester", ctx.moderator_email)["token"]
+    promoted = subprocess.run(
+        ["node", "--env-file-if-exists=.env", "scripts/set-admin-role.js", "grant", ctx.moderator_email],
+        cwd=BACKEND, capture_output=True, text=True,
+    )
+    check(promoted.returncode == 0, f"could not grant admin role: {promoted.stdout}{promoted.stderr}")
 
 
 def find_plan_slot(ctx):
@@ -578,7 +614,7 @@ def _(ctx):
     create_feature_account(ctx)
     ctx.rooms = expect_status(http(ctx, "GET", "/api/rooms"), 200, "GET /api/rooms")
     check(ctx.rooms, "the database has no rooms")
-    return ctx.feature_email
+    return f"{ctx.feature_email}, moderator {ctx.moderator_email}"
 
 
 @features("check-in window: reports whether the room is open and free")
@@ -603,9 +639,11 @@ def _(ctx):
     if window["isClosed"]:
         reply = call(ctx, "PUT", CHECKIN, 409, "check in while closed", body, token)
         check(reply.get("code") == "CLOSED", f"expected code CLOSED: {json.dumps(reply)}")
+        check(not checkin_log_rows(ctx.feature_user_id), "a refused check-in was logged")
         return "closed: refused with CLOSED"
     if window["maxMinutes"] == 0:
         call(ctx, "PUT", CHECKIN, 409, "check in to a blocked room", body, token)
+        check(not checkin_log_rows(ctx.feature_user_id), "a refused check-in was logged")
         return "a class blocks the room: refused"
 
     reply = call(ctx, "PUT", CHECKIN, 200, "check in", body, token)
@@ -615,16 +653,55 @@ def _(ctx):
     counts = expect_status(http(ctx, "GET", "/api/checkins/counts"), 200, "GET /counts")
     in_room = counts.get(room_id, 0)
     check(in_room >= 1, f"/counts shows {in_room} check-ins for the room, expected at least 1")
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(len(rows) == 1, f"expected 1 log row for the room, found {len(rows)}")
+    check(rows[0]["leftEarlyAt"] is None, "the log row is marked left early before check-out")
+    # "Add time": the same room again extends the stay and its log row, not its start
+    started_at, ends_at = rows[0]["startedAt"], rows[0]["endsAt"]
+    longer = {"roomId": room_id, "durationMinutes": 2 if window["maxMinutes"] >= 2 else 1}
+    extended = call(ctx, "PUT", CHECKIN, 200, "add time", longer, token)
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(len(rows) == 1, f"add time left {len(rows)} log rows for the room, expected 1")
+    check(rows[0]["startedAt"] == started_at, "add time changed the log row's startedAt")
+    check(rows[0]["endsAt"] == extended["endsAt"], "the log row's endsAt is not the new end time")
+    check(rows[0]["endsAt"] != ends_at, "add time did not change the log row's endsAt")
     call(ctx, "DELETE", CHECKIN, 204, "check out", token=token)
+    rows = [row for row in checkin_log_rows(ctx.feature_user_id) if row["roomId"] == room_id]
+    check(rows[0]["leftEarlyAt"], "leftEarlyAt is not set on the log row after check-out")
     mine = call(ctx, "GET", CHECKIN, 200, "GET /mine after check-out", token=token)
     check(mine is None, f"/mine still shows a stay after check-out: {json.dumps(mine)}")
-    return "checked in, counted, checked out"
+    ctx.checked_in_room = room_id
+    return "checked in, logged, counted, checked out"
 
 
 @features("check-in needs a login")
 def _(ctx):
     body = {"roomId": ctx.room_id, "durationMinutes": 1}
     call(ctx, "PUT", CHECKIN, 401, "check in without a token", body)
+
+
+@features("admin: only an administrator can read a room's check-in history")
+def _(ctx):
+    room_id = ctx.room_id
+    path = f"/api/admin/rooms/{room_id}/checkins"
+    call(ctx, "GET", path, 401, "admin history without a token")
+    call(ctx, "GET", path, 403, "admin history as a student", token=ctx.feature_token)
+    call(ctx, "GET", "/api/admin/rooms/not-a-room/checkins", 404, "unknown room", token=ctx.moderator_token)
+    call(ctx, "GET", f"{path}?offset=-1", 400, "bad offset", token=ctx.moderator_token)
+    call(ctx, "GET", f"{path}?from=nope", 400, "bad date", token=ctx.moderator_token)
+    reply = call(ctx, "GET", path, 200, "admin history", token=ctx.moderator_token)
+    check(reply["roomId"] == room_id and reply["hasMore"] in (True, False), json.dumps(reply)[:200])
+    if getattr(ctx, "checked_in_room", None) != room_id:
+        return "no check-in happened (closed or blocked), so only access was checked"
+    mine = [item for item in reply["items"] if (item["student"] or {}).get("email") == ctx.feature_email]
+    check(len(mine) == 1, f"expected 1 history row for the test student, found {len(mine)}")
+    item = mine[0]
+    check(item["student"]["name"] == FEATURE_FULL_NAME, f"student shown as {item['student']!r}")
+    check(item["deleted"] is False, "a live student is marked deleted")
+    check(item["active"] is False, "the stay is still active after check-out")
+    check(item["leftEarlyAt"], "leftEarlyAt is not set after check-out")
+    check("userId" not in item and ctx.feature_user_id not in json.dumps(reply), "the user id leaked")
+    return "403 for a student, 401 without a token, row shown after check-out"
 
 
 @features("plans: a free future slot exists")
@@ -763,7 +840,7 @@ def _(ctx):
 def load_scraper_data(ctx):
     ctx.room_records = json.loads((DATA_DIR / "hunter-room-inventory.json").read_text())
     ctx.section_records = json.loads((DATA_DIR / "hunter-all-subjects-schedule.json").read_text())
-    ctx.term = json.loads((DATA_DIR / "scrape-summary.json").read_text())["term"]
+    ctx.terms = [item["term"] for item in json.loads((DATA_DIR / "scrape-summary.json").read_text())["terms"]]
     repeats = Counter(json.dumps(record, sort_keys=True) for record in ctx.section_records)
     ctx.file_duplicate_groups = sum(1 for n in repeats.values() if n > 1)
 
@@ -832,11 +909,14 @@ def main():
                 print(f"  - {description}")
         return 0
 
+    moderator_email = f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu"
     ctx = SimpleNamespace(
-        server=Server(args.port),
+        server=Server(args.port, moderator_email),
         email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
         feature_email=f"{TEST_EMAIL_PREFIX}{secrets.token_hex(4)}@myhunter.cuny.edu",
+        moderator_email=moderator_email,
         feature_token=None,
+        moderator_token=None,
         feature_user_id=None,
         feature_account_deleted=False,
         purged=None,

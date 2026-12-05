@@ -1,0 +1,95 @@
+# Scrapes CUNY Global Search every week and opens (or updates) a pull request to main when the
+# schedule changed. Nothing reaches main until someone merges the pull request. The database
+# is seeded by seed-schedule.yml after the merge.
+name: Refresh schedule
+
+on:
+  schedule:
+    - cron: '0 9 * * 0' # Sundays, 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-schedule
+  cancel-in-progress: false
+
+env:
+  REFRESH_BRANCH: bot/schedule-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: web-scraper
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4.2.2
+        with:
+          ref: main
+
+      - name: Set up Node
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-scraper/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Exits non-zero if any term failed. A failed term keeps its previous data.
+      - name: Scrape
+        run: npm run scrape
+
+      - name: Run the scraper tests
+        run: npm test
+
+      # Fails on incomplete terms, big section drops, lost rooms, or sections with no room.
+      - name: Safety check
+        run: npm run check:refresh -- --out "$RUNNER_TEMP/refresh-summary.md"
+
+      - name: Show the summary
+        if: always()
+        run: cat "$RUNNER_TEMP/refresh-summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      # A new scrape time alone is not a change worth a pull request.
+      - name: Detect changes
+        id: changes
+        run: |
+          if git diff --quiet -- data/hunter-all-subjects-schedule.json data/hunter-room-inventory.json; then
+            echo "The schedule and room list are unchanged. No pull request needed."
+            git checkout -- data
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update the pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$REFRESH_BRANCH"
+          git add data
+          git commit -m "Refresh the class schedule"
+          git push --force origin "$REFRESH_BRANCH"
+
+          existing=$(gh pr list --head "$REFRESH_BRANCH" --base main --state open \
+            --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/refresh-summary.md"
+          else
+            gh pr create --base main --head "$REFRESH_BRANCH" \
+              --title "Refresh the class schedule" \
+              --body-file "$RUNNER_TEMP/refresh-summary.md"
+          fi

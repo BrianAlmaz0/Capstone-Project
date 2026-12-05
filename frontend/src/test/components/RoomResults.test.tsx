@@ -12,8 +12,8 @@ const criteria: SearchCriteria = {
 }
 
 describe('room results states', () => {
-  it('shows an empty floor match separately from a building with no rooms', () => {
-    const { rerender } = render(
+  it('says when no room is free, without reporting a failure', () => {
+    render(
       <RoomResults
         rooms={[]}
         criteria={{ ...criteria, floor: '9' }}
@@ -24,17 +24,6 @@ describe('room results states', () => {
 
     expect(screen.getByRole('status').textContent).toMatch(/No rooms match this search/)
     expect(screen.getByRole('status').textContent).not.toMatch(/request failed/i)
-
-    rerender(
-      <RoomResults
-        rooms={[]}
-        criteria={{ ...criteria, building: 'Thomas Hunter Hall' }}
-        availabilityByRoomId={{}}
-        resultStatus="source-empty"
-      />,
-    )
-
-    expect(screen.getByRole('status').textContent).toMatch(/Room data is unavailable/)
   })
 
   it('shows a failed request without falling back to sample rooms', () => {

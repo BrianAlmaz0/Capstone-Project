@@ -22,6 +22,19 @@ export type RequestOptions = {
 }
 
 const UNEXPECTED_REPLY = 'The server sent a reply we could not read. Try again in a moment.'
+const LOGIN_EXPIRED = 'Your login has expired. Please log in again.'
+
+// The backend sends this code with a 401 when the token stopped working (expired, invalid, or
+// the account was deleted). A wrong password is also a 401, but without it.
+const AUTH_REQUIRED = 'AUTH_REQUIRED'
+
+// Set by the auth provider (src/state/auth.tsx), so a token that stops working mid-session
+// logs the student out instead of leaving the header showing them as logged in.
+let onLoginExpired: (() => void) | null = null
+
+export function setLoginExpiredHandler(handler: (() => void) | null) {
+  onLoginExpired = handler
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -59,6 +72,10 @@ export async function apiRequest<T>(
   const body = isRecord(parsed) ? parsed : {}
 
   if (!response.ok) {
+    if (response.status === 401 && options.token && body.code === AUTH_REQUIRED) {
+      onLoginExpired?.()
+      throw new ApiError(response.status, LOGIN_EXPIRED, body)
+    }
     const message =
       typeof body.error === 'string'
         ? body.error

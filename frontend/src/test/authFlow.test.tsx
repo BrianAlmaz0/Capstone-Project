@@ -397,3 +397,58 @@ describe('staying logged in', () => {
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
 })
+
+describe('forgot password', () => {
+  it('starts from the login page with the typed email, then resets and logs in', async () => {
+    const calls = fakeBackend({
+      'POST /api/auth/forgot-password': { body: { message: 'If an account uses that email, a code has been sent.' } },
+      'POST /api/auth/reset-password': { body: { user: USER, token: TOKEN } },
+    })
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await user.type(screen.getByLabelText('Email'), EMAIL)
+    await user.click(screen.getByRole('link', { name: 'Forgot password?' }))
+    expect(screen.getByLabelText('Email')).toHaveValue(EMAIL)
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('a code has been sent')
+    expect(screen.getByRole('button', { name: 'Resend code in 60s' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Reset code'), '123456')
+    await user.type(screen.getByLabelText('Password'), 'NewSecret1')
+    await user.type(screen.getByLabelText('Confirm password'), 'NewSecret1')
+    await user.click(screen.getByRole('button', { name: 'Set new password' }))
+
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    // Later calls are the search page loading
+    expect(calls.slice(0, 2)).toEqual([
+      { key: 'POST /api/auth/forgot-password', body: { email: EMAIL } },
+      {
+        key: 'POST /api/auth/reset-password',
+        body: { email: EMAIL, code: '123456', password: 'NewSecret1' },
+      },
+    ])
+  })
+
+  it('shows the backend error for a wrong code and stays on the page', async () => {
+    fakeBackend({
+      'POST /api/auth/forgot-password': { body: { message: 'sent' } },
+      'POST /api/auth/reset-password': {
+        status: 400,
+        body: { error: 'Invalid or expired code. Request a new one.' },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp('/forgot-password')
+
+    await user.type(screen.getByLabelText('Email'), EMAIL)
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+    await user.type(await screen.findByLabelText('Reset code'), '000000')
+    await user.type(screen.getByLabelText('Password'), 'NewSecret1')
+    await user.type(screen.getByLabelText('Confirm password'), 'NewSecret1')
+    await user.click(screen.getByRole('button', { name: 'Set new password' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired code')
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument()
+  })
+})

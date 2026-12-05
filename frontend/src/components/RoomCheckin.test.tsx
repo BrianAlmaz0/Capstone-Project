@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
@@ -22,6 +22,10 @@ function setup(
     if (url === '/api/plans/mine' && options?.method === 'POST') {
       const body = JSON.parse(String(options.body)); result = { id: 'plan-1', roomId: body.roomId, startsAt: '2026-11-02T12:00:00.000Z', endsAt: '2026-11-02T12:30:00.000Z' }; plans = [result as typeof plans[number]]
     } else if (url === '/api/plans/mine') result = plans
+    else if (url.startsWith('/api/plans/day/')) result = {
+      date: '2026-11-02', openTime: '07:00', closeTime: '23:00',
+      minDurationMinutes: 15, maxDurationMinutes: 180, classes: [],
+    }
     else if (url.startsWith('/api/plans/window/')) result = { startsAt: '2026-11-02T12:00:00.000Z', maxMinutes: futureMaxMinutes, nextClass: null }
     else if (url.startsWith('/api/plans/room/')) result = { count: 2 }
     else if (url.endsWith('/counts')) result = { room: count }
@@ -43,8 +47,23 @@ function setup(
   vi.stubGlobal('fetch', fetcher)
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  Element.prototype.setPointerCapture = vi.fn()
+  Element.prototype.releasePointerCapture = vi.fn()
   render(<MemoryRouter initialEntries={['/spaces']}><CheckinsProvider><RoomCheckin roomId="room" /><ActiveCheckin /></CheckinsProvider></MemoryRouter>)
   return fetcher
+}
+
+async function selectTomorrowRange(startX = 180, endX = 240) {
+  const dayButtons = within(screen.getByRole('group', { name: 'Choose a day' })).getAllByRole('button')
+  await userEvent.click(dayButtons[1])
+  const track = await screen.findByRole('group', { name: /Daily time range/ })
+  vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({
+    x: 0, y: 0, left: 0, top: 0, right: 960, bottom: 56, width: 960, height: 56,
+    toJSON: () => ({}),
+  })
+  fireEvent.pointerDown(track, { pointerId: 1, button: 0, clientX: startX })
+  fireEvent.pointerMove(track, { pointerId: 1, buttons: 1, clientX: endX })
+  fireEvent.pointerUp(track, { pointerId: 1, button: 0, clientX: endX })
 }
 describe('room check-ins', () => {
   it('excludes the current student from other-student counts and supports early checkout', async () => {
@@ -71,19 +90,31 @@ describe('room check-ins', () => {
     const fetcher = setup(0, false)
     await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
     await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
-    const dayButtons = within(screen.getByRole('group', { name: 'Choose a day' })).getAllByRole('button')
-    await userEvent.click(dayButtons[1])
+    await selectTomorrowRange()
     expect(await screen.findByText('2 students are planning to be here')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save later check-in' }))
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/plans/mine', expect.objectContaining({ method: 'POST' })))
     expect(screen.getByText('No students checked in yet')).toBeInTheDocument()
     expect(await screen.findByText('Your upcoming plans')).toBeInTheDocument()
   })
+  it('can start a later-time range with the keyboard', async () => {
+    setup(0, false)
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+    const dayButtons = within(screen.getByRole('group', { name: 'Choose a day' })).getAllByRole('button')
+    await userEvent.click(dayButtons[1])
+    const track = await screen.findByRole('group', { name: /Daily time range/ })
+    track.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('slider', { name: 'Session start time' })).toHaveAttribute('aria-valuetext', '7:00 AM')
+    expect(screen.getByRole('slider', { name: 'Session end time' })).toHaveAttribute('aria-valuetext', '7:30 AM')
+  })
   it('disables both workflows when the class schedule marks the selected time unavailable', async () => {
     setup(0, false, 0, 0)
     await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
     expect(screen.getByRole('button', { name: /Check in now.*Add yourself/ })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+    await selectTomorrowRange()
     expect(await screen.findByText(/class is scheduled in the room/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save later check-in' })).toBeDisabled()
   })
@@ -108,13 +139,14 @@ describe('room check-ins', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm added time' }))
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/checkins/mine', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ roomId: 'room', durationMinutes: 75 }) })))
   })
-  it('never sets a planned duration below 15 minutes and blocks saving', async () => {
+  it('warns about a selected range below 15 minutes and blocks saving', async () => {
     setup(0, false, 60, 10)
     await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
     await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
-    const message = 'Less than 15 minutes are free at this time. Choose another time.'
+    await selectTomorrowRange(180, 190)
+    const message = 'Choose a range of at least 15 minutes.'
     expect(await screen.findByText(message)).toBeInTheDocument()
-    expect(screen.getByRole('spinbutton', { name: 'Planned duration in minutes' })).toHaveValue(30)
+    expect(screen.queryByRole('spinbutton', { name: 'Planned duration in minutes' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save later check-in' })).toBeDisabled()
   })
   it('tells the student how many minutes can be added', async () => {
@@ -164,6 +196,7 @@ describe('room check-ins', () => {
       const fetcher = setup(0, false)
       await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
       await userEvent.click(screen.getByRole('button', { name: /Choose a later time.*Pick a day/ }))
+      await selectTomorrowRange()
       await screen.findByText('2 students are planning to be here')
       const callsTo = (prefix: string) => fetcher.mock.calls
         .filter(([url]) => url.startsWith(prefix))

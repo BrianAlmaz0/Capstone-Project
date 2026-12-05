@@ -50,21 +50,10 @@ function RoomResults({
               'Room information could not be loaded. Sample rooms are not shown in its place.'}
           </p>
         </div>
-      ) : resultStatus === 'source-empty' ? (
-        <div className="room-results__empty" role="status">
-          <h3>Room data is unavailable.</h3>
-          <p>
-            This building has no rooms in the current schedule. The search itself
-            did not fail.
-          </p>
-        </div>
       ) : resultStatus === 'no-match' ? (
         <div className="room-results__empty" role="status">
           <h3>No rooms match this search.</h3>
-          <p>
-            Rooms are listed for this building, but none match the selected floor.
-            Rooms without a listed floor are not included in a floor search.
-          </p>
+          <p>No room is free at this time. Try another time or floor.</p>
         </div>
       ) : (
         <div className="room-results__list">

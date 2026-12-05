@@ -1,7 +1,11 @@
 import {
   AvailabilityError,
   DAY_NAMES,
+  assertIsoDate,
+  dayCodeForDate,
   formatMinutes,
+  newYorkToday,
+  nextDateForDay,
   normalizeDay,
   normalizeFloor,
   normalizeScheduleData,
@@ -10,21 +14,26 @@ import {
 
 export { AvailabilityError } from './schedule-model.js';
 
-export function createAvailabilityEngine(input) {
+// options.today is a 'YYYY-MM-DD' string or a function returning one (for tests).
+export function createAvailabilityEngine(input, options = {}) {
   const data = normalizeScheduleData(input);
+  const getToday = () => {
+    const value = typeof options.today === 'function' ? options.today() : options.today;
+    return value ? assertIsoDate(value) : newYorkToday();
+  };
   const roomById = new Map(data.rooms.map((room) => [room.roomId, room]));
   const blocksByRoomAndDay = buildBlockIndex(data.sections);
   const filterOptions = buildFilterOptions(data.rooms);
 
   function findAvailableRooms(query) {
-    const normalized = validateQuery(query, filterOptions);
+    const normalized = validateQuery(query, filterOptions, getToday());
     const results = [];
 
     for (const room of data.rooms) {
       if (normalized.building && room.building !== normalized.building) continue;
       if (normalized.floor && room.floor !== normalized.floor) continue;
 
-      const blocks = getBlocks(blocksByRoomAndDay, room.roomId, normalized.day);
+      const blocks = getBlocks(blocksByRoomAndDay, room.roomId, normalized.day, normalized.date);
       const occupied = blocks.some(
         ({ block }) =>
           block.startMinutes <= normalized.timeMinutes
@@ -63,9 +72,9 @@ export function createAvailabilityEngine(input) {
     if (!room) {
       throw new AvailabilityError('UNKNOWN_ROOM', `unknown room ID: ${roomId}`, { roomId });
     }
-    const day = normalizeDay(query.day);
+    const { day, date } = resolveDate(query, getToday());
     const timeMinutes = parse24HourTime(query.time);
-    const classes = getBlocks(blocksByRoomAndDay, roomId, day).map((entry) => ({
+    const classes = getBlocks(blocksByRoomAndDay, roomId, day, date).map((entry) => ({
       ...classResult(entry),
       state: classState(entry.block, timeMinutes),
     }));
@@ -74,6 +83,7 @@ export function createAvailabilityEngine(input) {
       room: room.room,
       building: room.building,
       floor: room.floor,
+      date,
       day: DAY_NAMES[day],
       time: query.time,
       isOccupied: classes.some((item) => item.state === 'current'),
@@ -85,17 +95,24 @@ export function createAvailabilityEngine(input) {
     return structuredClone(filterOptions.publicValue);
   }
 
+  function hasRoom(roomId) {
+    return typeof roomId === 'string' && roomById.has(roomId.trim());
+  }
+
+  // The term that is current today, else the next one, else the latest one that ended.
   function getMetadata() {
+    const current = pickTerm(data.terms, getToday());
     return {
       institution: data.summary.institution || 'Hunter College',
-      term: data.summary.term,
-      scrapedAt: data.summary.scrapedAt || null,
+      term: current.term,
+      scrapedAt: scrapedAtFor(data.summary, current.term),
       totalSections: data.sections.length,
       totalRooms: data.rooms.length,
-      coverageStartDate: data.coverage.startDate,
-      coverageEndDate: data.coverage.endDate,
+      coverageStartDate: current.startDate,
+      coverageEndDate: current.endDate,
       scheduleType: 'typical-week',
-      coverageNote: `Availability is based on the ${data.summary.term} course schedule.`,
+      coverageNote: `Availability is based on the ${current.term} course schedule.`,
+      terms: data.terms.map((item) => ({ ...item })),
     };
   }
 
@@ -104,6 +121,7 @@ export function createAvailabilityEngine(input) {
     getRoomSchedule,
     getFilterOptions,
     getMetadata,
+    hasRoom,
   });
 }
 
@@ -134,8 +152,45 @@ function buildBlockIndex(sections) {
   return index;
 }
 
-function getBlocks(index, roomId, day) {
-  return index.get(roomId)?.get(day) || [];
+// A section only blocks its room from its first meeting date through its last, inclusive.
+function getBlocks(index, roomId, day, date) {
+  return (index.get(roomId)?.get(day) || []).filter(
+    ({ section }) => section.meetingStartDate <= date && date <= section.meetingEndDate,
+  );
+}
+
+export function pickTerm(terms, today) {
+  const current = terms.filter((item) => item.startDate <= today && today <= item.endDate);
+  if (current.length) return current.at(-1);
+  const upcoming = terms.filter((item) => item.startDate > today);
+  if (upcoming.length) return upcoming[0];
+  return [...terms].sort((left, right) => left.endDate.localeCompare(right.endDate)).at(-1);
+}
+
+function scrapedAtFor(summary, term) {
+  const entry = summary.terms.find((item) => item.term === term);
+  return entry?.scrapedAt || summary.scrapedAt || null;
+}
+
+// Works out the calendar date and weekday of a query. With a date, the weekday comes from it.
+// With only a weekday, the date is the next such weekday on or after today.
+function resolveDate(query, today) {
+  const hasDate = query.date !== undefined && query.date !== null && query.date !== '';
+  const hasDay = query.day !== undefined && query.day !== null && query.day !== '';
+  if (!hasDate) {
+    const day = normalizeDay(query.day);
+    return { day, date: nextDateForDay(day, today) };
+  }
+  const date = assertIsoDate(query.date);
+  const day = dayCodeForDate(date);
+  if (hasDay && normalizeDay(query.day) !== day) {
+    throw new AvailabilityError(
+      'DATE_DAY_MISMATCH',
+      `${date} is a ${DAY_NAMES[day]}, not ${query.day}`,
+      { date, day: query.day },
+    );
+  }
+  return { day, date };
 }
 
 function buildFilterOptions(rooms) {
@@ -159,11 +214,11 @@ function buildFilterOptions(rooms) {
   };
 }
 
-function validateQuery(query, options) {
+function validateQuery(query, options, today) {
   if (!query || typeof query !== 'object') {
     throw new AvailabilityError('INVALID_QUERY', 'availability query is required');
   }
-  const day = normalizeDay(query.day);
+  const { day, date } = resolveDate(query, today);
   const timeMinutes = parse24HourTime(query.time);
   const building = optionalString(query.building);
   const floor = query.floor === undefined || query.floor === null || query.floor === ''
@@ -185,7 +240,7 @@ function validateQuery(query, options) {
       );
     }
   }
-  return { day, timeMinutes, building, floor };
+  return { day, date, timeMinutes, building, floor };
 }
 
 function optionalString(value) {

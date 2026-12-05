@@ -4,9 +4,9 @@ import { checkinWindow, validateDuration } from '../services/checkins.js';
 import { engine } from '../routes/availability.js';
 import checkinsRouter from '../routes/checkins.js';
 
-test('New York weekday and time drive checks, not UTC or the search selection', () => {
+test('New York date and time drive checks, not UTC or the search selection', () => {
   const fake = { getRoomSchedule(query) {
-    assert.deepEqual(query, { roomId: 'room', day: 'Tuesday', time: '10:00' });
+    assert.deepEqual(query, { roomId: 'room', date: '2026-10-13', time: '10:00' });
     return { isOccupied: false, classes: [{ state: 'upcoming', startTime: '11:00' }] };
   } };
   assert.equal(checkinWindow(fake, 'room', new Date('2026-10-13T14:00:00Z')).maxMinutes, 60);
@@ -64,9 +64,10 @@ test('routes filter expired stays, omit identities, restrict writes to the authe
     async updateOne(filter, update) { observedFilter = filter; assert.ok(update.$set.endsAt instanceof Date); },
     async findOneAndUpdate(filter, update, options) {
       observedFilter = filter;
+      if (!Array.isArray(update)) return null;
       assert.equal(options.upsert, true);
       assert.ok(filter.$or[1].endsAt.$lte instanceof Date);
-      assert.ok(update.$set.endsAt instanceof Date);
+      assert.ok(update[0].$set.endsAt instanceof Date);
       throw Object.assign(new Error('duplicate key'), { code: 11000 });
     },
   };
@@ -84,7 +85,8 @@ test('routes filter expired stays, omit identities, restrict writes to the authe
   assert.equal(observedFilter._id, 'alice');
   assert.ok(observedFilter.endsAt.$gt instanceof Date);
   assert.equal((await call('delete', '/mine', { userId: 'bob' })).statusCode, 204);
-  assert.deepEqual(observedFilter, { _id: 'alice' });
+  assert.equal(observedFilter._id, 'alice');
+  assert.ok(observedFilter.endsAt.$gt instanceof Date);
   // Pick a free room using the same current schedule, regardless of when this test runs.
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
   const room = engine.findAvailableRooms({ day: parts.weekday, time: `${parts.hour}:${parts.minute}` }).find(r => checkinWindow(engine, r.roomId).maxMinutes >= 1);
@@ -132,7 +134,7 @@ test('check-in stores the trimmed roomId', async () => {
   let stored;
   const call = checkinsHarness(async (filter, update) => {
     stored = { filter, update };
-    return { roomId: update.$set.roomId, startedAt: new Date(), endsAt: new Date() };
+    return { roomId: update[0].$set.roomId.$literal, logId: update[0].$set.logId.$cond[2] };
   });
   // Use a room free right now; skip when the schedule leaves none (like the test above).
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
@@ -140,6 +142,6 @@ test('check-in stores the trimmed roomId', async () => {
   if (!room) return;
   const response = await call('put', '/mine', { roomId: `  ${room.roomId} `, durationMinutes: 1 });
   assert.equal(response.statusCode, 200);
-  assert.equal(stored.update.$set.roomId, room.roomId);
+  assert.equal(stored.update[0].$set.roomId.$literal, room.roomId);
   assert.equal(stored.filter.$or[0].roomId, room.roomId);
 });

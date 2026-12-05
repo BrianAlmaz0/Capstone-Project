@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createAuthLimits } from '../middleware/rateLimit.js';
 import requireAuth from '../middleware/requireAuth.js';
-import { sendVerificationCode } from '../services/email.js';
+import { sendPasswordResetCode, sendVerificationCode } from '../services/email.js';
 import { normalizeEmail, toObjectId } from '../utils.js';
 
 const DUPLICATE_KEY = 11000; // MongoDB error code when a unique index is violated
@@ -25,8 +25,8 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
 const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
 const RESEND_COOLDOWN_MS = 60 * 1000; // at most one new code per minute
 
-// Kept short on purpose: requests are not checked against the database, so a deleted account's
-// token keeps working until it expires. One day limits how long that can last.
+// Kept short on purpose: reads are not checked against the database, so a deleted account's
+// token can still read until it expires (writes are refused: middleware/rejectDeletedAccounts.js).
 export const TOKEN_LIFETIME = '1d';
 
 export function createToken(user) {
@@ -37,7 +37,13 @@ export function createToken(user) {
 
 // The user fields that are safe to send back to the client
 function publicUser(user) {
-  return { _id: user._id, name: user.name, email: user.email };
+  return {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role ?? 'student',
+    status: user.status ?? 'active',
+  };
 }
 
 // Expects an already normalized (lowercased) email
@@ -105,6 +111,8 @@ export default function authRouter(db) {
       email: normalizedEmail,
       passwordHash: await bcrypt.hash(password, 10),
       isVerified: false,
+      role: 'student',
+      status: 'active',
       ...fields,
       createdAt: new Date(),
     };
@@ -135,7 +143,19 @@ export default function authRouter(db) {
   // email. Only the inbox owner gets the code, so only they choose the password the account keeps.
   // Otherwise someone could sign up with a classmate's email first, wait for the classmate to
   // verify it, and then log in with the password they picked.
-  router.post('/verify-email', limits.verifyEmail, async (req, res) => {
+  router.post('/verify-email', limits.verifyEmail, (req, res) =>
+    confirmCodeAndSetPassword(req, res, { forReset: false }),
+  );
+
+  // POST reset a forgotten password with a code from /forgot-password; logs the user in.
+  // Proving the inbox also verifies an account that never was.
+  router.post('/reset-password', limits.verifyEmail, (req, res) =>
+    confirmCodeAndSetPassword(req, res, { forReset: true }),
+  );
+
+  // Shared by /verify-email and /reset-password: both prove the student owns the inbox with a
+  // code, then set the password they choose. Only /verify-email refuses verified accounts.
+  async function confirmCodeAndSetPassword(req, res, { forReset }) {
     const { email, code, password } = req.body ?? {};
     if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'email, code and password are required' });
@@ -144,7 +164,7 @@ export default function authRouter(db) {
       return res.status(400).json({ error: PASSWORD_RULE });
     }
     const user = await users.findOne({ email: normalizeEmail(email) });
-    if (user?.isVerified) {
+    if (!forReset && user?.isVerified) {
       return res.status(400).json({ error: 'This email is already verified. Log in instead.' });
     }
     if (!user?.verificationCodeHash || user.verificationExpiresAt < new Date()) {
@@ -172,20 +192,36 @@ export default function authRouter(db) {
       },
     );
     res.json({ user: publicUser(user), token: createToken(user) });
-  });
+  }
 
   // POST send a new verification code (replaces the old one)
-  router.post('/resend-code', limits.resendCode, async (req, res) => {
+  router.post('/resend-code', limits.resendCode, (req, res) =>
+    sendNewCode(req, res, {
+      wanted: (user) => !user.isVerified,
+      send: sendVerificationCode,
+      reply: 'If that account is waiting for verification, a new code has been sent.',
+    }),
+  );
+
+  // POST email a password reset code. Shares resend-code's limits, so the two routes together
+  // can't send an account more than 10 codes a day.
+  router.post('/forgot-password', limits.resendCode, (req, res) =>
+    sendNewCode(req, res, {
+      wanted: () => true,
+      send: sendPasswordResetCode,
+      reply: 'If an account uses that email, a code to reset its password has been sent.',
+    }),
+  );
+
+  async function sendNewCode(req, res, { wanted, send, reply }) {
     const { email } = req.body ?? {};
     if (typeof email !== 'string') {
       return res.status(400).json({ error: 'email is required' });
     }
     // Same reply whether or not the account exists, so this can't be used to look up emails
-    const reply = { message: 'If that account is waiting for verification, a new code has been sent.' };
-
     const user = await users.findOne({ email: normalizeEmail(email) });
     // The email check catches accounts created before signup checked addresses strictly
-    if (!user || user.isVerified || !isCunyEmail(user.email)) return res.json(reply);
+    if (!user || !wanted(user) || !isCunyEmail(user.email)) return res.json({ message: reply });
 
     const waitMs = (user.lastCodeSentAt?.getTime() ?? 0) + RESEND_COOLDOWN_MS - Date.now();
     if (waitMs > 0) {
@@ -197,9 +233,9 @@ export default function authRouter(db) {
     const { code, fields } = await newVerificationCode();
     await users.updateOne({ _id: user._id }, { $set: fields });
     // A failed send is only logged, so the reply stays the same and can't reveal which emails have accounts
-    await sendVerificationCode(user.email, code, CODE_LIFETIME_MS / 60_000);
-    res.json(reply);
-  });
+    await send(user.email, code, CODE_LIFETIME_MS / 60_000);
+    res.json({ message: reply });
+  }
 
   // POST log in with email + password
   router.post('/login', limits.login, async (req, res) => {
@@ -211,6 +247,9 @@ export default function authRouter(db) {
     // Same error either way, so login can't be used to check which emails have accounts
     if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'This account has been suspended. Contact an administrator.' });
     }
     if (!user.isVerified) {
       return res.status(403).json({

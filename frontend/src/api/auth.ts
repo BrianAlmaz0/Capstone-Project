@@ -5,6 +5,8 @@ export type PublicUser = {
   _id: string
   name: string
   email: string
+  role: 'student' | 'admin'
+  status: 'active' | 'suspended'
 }
 
 export type SignupReply = {
@@ -33,6 +35,19 @@ export function resendCode(input: { email: string }) {
     method: 'POST',
     body: input,
   })
+}
+
+// Same reply whether or not the account exists
+export function forgotPassword(input: { email: string }) {
+  return apiRequestJson<{ message: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: input,
+  })
+}
+
+// Sets the new password with the emailed code, and logs the student in
+export function resetPassword(input: { email: string; code: string; password: string }) {
+  return apiRequestJson<SessionReply>('/api/auth/reset-password', { method: 'POST', body: input })
 }
 
 export function login(input: { email: string; password: string }) {

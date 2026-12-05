@@ -21,13 +21,6 @@ export type Results = {
   reportingEnabled: boolean
 }
 
-export type Report = {
-  _id: string
-  postId: string
-  reason: string
-  post: { text: string; roomId: string; deletedAt: string | null }[]
-}
-
 export type PostEdit = { text: string; category: string; relevantUntil?: string }
 
 export type NewPost = { text: string; category: string; relevantUntil: string | null }
@@ -89,19 +82,5 @@ export async function reportPost(token: string, postId: string, reason: string) 
     method: 'POST',
     token,
     body: { reason },
-  })
-}
-
-export async function listReports(token: string) {
-  const reply = await apiRequestJson<{ items: Report[] }>('/api/discussions/moderation', {
-    token,
-  })
-  return reply.items
-}
-
-export async function resolveReport(token: string, reportId: string) {
-  await apiRequest(`/api/discussions/moderation/${encodeURIComponent(reportId)}`, {
-    method: 'PATCH',
-    token,
   })
 }
