@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { resendCode, verifyEmail } from '../api/auth'
 import { ApiError } from '../api/request'
 import AuthLayout from '../components/AuthLayout'
@@ -42,10 +42,15 @@ function saveEmail(email: string | null) {
   }
 }
 
+// /verify-email and /resend-code send alreadyVerified when the account needs no code
+function isAlreadyVerified(error: unknown): boolean {
+  return error instanceof ApiError && error.body.alreadyVerified === true
+}
+
 function VerifyEmailPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { signIn, pendingPassword } = useAuth()
+  const { signIn, pendingPassword, token } = useAuth()
   const navigationState = location.state as VerificationNavigationState | null
   const stateEmail =
     typeof navigationState?.email === 'string' && navigationState.email.trim()
@@ -71,6 +76,8 @@ function VerifyEmailPage() {
   )
   const [resendFailed, setResendFailed] = useState(navigationState?.emailSent === false)
   const [isResending, setIsResending] = useState(false)
+  // The backend said this email is already verified, so there is nothing to do here but log in
+  const [alreadyVerified, setAlreadyVerified] = useState(false)
   const [cooldownSeconds, setCooldownSeconds] = useState(
     codeJustRequested && navigationState?.emailSent !== false ? RESEND_COOLDOWN_SECONDS : 0,
   )
@@ -116,6 +123,10 @@ function VerifyEmailPage() {
       signIn(user, token)
       navigate('/spaces', { replace: true })
     } catch (error) {
+      if (isAlreadyVerified(error)) {
+        showAlreadyVerified()
+        return
+      }
       setVerificationFeedback(
         error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
       )
@@ -136,6 +147,10 @@ function VerifyEmailPage() {
       setResendFeedback(reply.message)
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS)
     } catch (error) {
+      if (isAlreadyVerified(error)) {
+        showAlreadyVerified()
+        return
+      }
       setResendFailed(true)
       setResendFeedback(
         error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
@@ -143,6 +158,36 @@ function VerifyEmailPage() {
     } finally {
       setIsResending(false)
     }
+  }
+
+  function showAlreadyVerified() {
+    saveEmail(null)
+    setIsVerifying(false)
+    setAlreadyVerified(true)
+  }
+
+  // A logged-in student is already verified: login requires it
+  if (token) {
+    return <Navigate to="/spaces" replace />
+  }
+
+  if (alreadyVerified) {
+    return (
+      <AuthLayout>
+        <div className="auth-form">
+          <h2 className="auth-form__heading">Already verified</h2>
+          <p className="auth-form__status" role="status">
+            {email ? <strong className="verification-email">{email}</strong> : 'This email'} is
+            already verified. You don&apos;t need a code.
+          </p>
+          <p className="auth-form__account-navigation">
+            <Link className="auth-form__link" to="/login">
+              Log in
+            </Link>
+          </p>
+        </div>
+      </AuthLayout>
+    )
   }
 
   return (

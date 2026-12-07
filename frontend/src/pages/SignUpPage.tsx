@@ -14,7 +14,9 @@ function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [errors, setErrors] = useState<SignUpErrors>({})
   const [formError, setFormError] = useState('')
-  const [accountExists, setAccountExists] = useState(false)
+  // Set when the email already has an account: 'verified' only offers logging in,
+  // 'unverified' also offers finishing verification
+  const [accountExists, setAccountExists] = useState<'verified' | 'unverified' | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
   const { rememberPassword } = useAuth()
@@ -25,7 +27,7 @@ function SignUpPage() {
     const validationErrors = validateSignUp(name, email, password, confirmPassword)
     setErrors(validationErrors)
     setFormError('')
-    setAccountExists(false)
+    setAccountExists(null)
 
     if (Object.keys(validationErrors).length > 0) {
       return
@@ -45,7 +47,7 @@ function SignUpPage() {
       })
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setAccountExists(true)
+        setAccountExists(error.body.alreadyVerified === true ? 'verified' : 'unverified')
         setFormError('An account with this email already exists.')
       } else {
         setFormError(error instanceof ApiError ? error.message : 'Something went wrong. Try again.')
@@ -136,7 +138,16 @@ function SignUpPage() {
           {formError && (
             <p className="auth-form__status" role="alert">
               {formError}
-              {accountExists && (
+              {accountExists === 'verified' && (
+                <>
+                  {' '}
+                  <Link className="auth-form__link" to="/login">
+                    Log in
+                  </Link>
+                  .
+                </>
+              )}
+              {accountExists === 'unverified' && (
                 <>
                   {' '}
                   <Link className="auth-form__link" to="/login">

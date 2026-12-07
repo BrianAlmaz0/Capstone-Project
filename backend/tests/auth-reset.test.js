@@ -17,6 +17,12 @@ function setup(user) {
     async findOne({ email }) {
       return state.user && state.user.email === email ? { ...state.user } : null;
     },
+    // Fails like the unique email index when the one user already has this email
+    async insertOne(doc) {
+      if (state.user && state.user.email === doc.email) throw Object.assign(new Error('dup'), { code: 11000 });
+      state.user = { _id: new ObjectId(), ...doc };
+      return { insertedId: state.user._id };
+    },
     async updateOne(filter, update) {
       const doc = state.user;
       const limit = filter.verificationAttempts?.$lt;
@@ -124,8 +130,53 @@ test('verify-email still refuses an account that is already verified', async () 
   assert.equal(res.body.error, 'This email is already verified. Log in instead.');
 });
 
-test('resend-code does not send codes to verified accounts', async () => {
-  const { call } = setup(verifiedUser());
-  const codes = await printedCodes(() => call('/resend-code', { email: EMAIL }));
+test('resend-code refuses verified accounts and sends them no code', async () => {
+  const { state, call } = setup(verifiedUser());
+  let res;
+  const codes = await printedCodes(async () => {
+    res = await call('/resend-code', { email: EMAIL });
+  });
   assert.deepEqual(codes, []);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(res.body, {
+    error: 'This email is already verified. Log in instead.',
+    alreadyVerified: true,
+  });
+  // Nothing was stored either, so no code or cooldown is left on the account
+  assert.equal(state.user.verificationCodeHash, undefined);
+  assert.equal(state.user.lastCodeSentAt, undefined);
+});
+
+test('resend-code still sends a code to an unverified account', async () => {
+  const { call } = setup({ isVerified: false });
+  let res;
+  const codes = await printedCodes(async () => {
+    res = await call('/resend-code', { email: EMAIL });
+  });
+  assert.equal(codes.length, 1);
+  assert.equal(res.statusCode, 200);
+});
+
+test('signup on a verified email says to log in and leaves the account alone', async () => {
+  const { state, call } = setup(verifiedUser());
+  const before = { ...state.user };
+  const res = await call('/signup', { name: 'Someone', email: EMAIL, password: 'New-pass1' });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.alreadyVerified, true);
+  assert.equal(res.body.error, 'A user with that email already exists. Log in instead.');
+  assert.deepEqual(state.user, before);
+});
+
+test('signup on an unverified email says it can still be verified', async () => {
+  const { call } = setup({ isVerified: false });
+  const res = await call('/signup', { name: 'Someone', email: EMAIL, password: 'New-pass1' });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.alreadyVerified, false);
+});
+
+test('resend-code gives the same reply for an email with no account', async () => {
+  const { call } = setup(null);
+  const res = await call('/resend-code', { email: EMAIL });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.message, 'If that account is waiting for verification, a new code has been sent.');
 });
