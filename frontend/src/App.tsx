@@ -16,6 +16,7 @@ import AdminUsersPage from './admin/AdminUsersPage'
 import AdminAnalyticsPage from './admin/AdminAnalyticsPage'
 import AdminDataPage from './admin/AdminDataPage'
 import AdminAuditLogPage from './admin/AdminAuditLogPage'
+import StudentGuard from './components/StudentGuard'
 
 function App() {
   return (
@@ -25,9 +26,11 @@ function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
-      <Route path="/spaces" element={<SpacesPage />} />
-      <Route path="/spaces/rooms/:roomId" element={<RoomDetailsPage />} />
-      <Route path="/favorites" element={<FavoritesPage />} />
+      <Route element={<StudentGuard />}>
+        <Route path="/spaces" element={<SpacesPage />} />
+        <Route path="/spaces/rooms/:roomId" element={<RoomDetailsPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
+      </Route>
       <Route element={<AdminGuard />}>
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<AdminDashboardPage />} />

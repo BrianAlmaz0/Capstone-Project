@@ -183,7 +183,6 @@ describe('email verification', () => {
     await enterCode(user, '123456')
 
     expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Find a Study Space' })).toBeInTheDocument()
     expect(calls[0]).toEqual({
       key: 'POST /api/auth/verify-email',
@@ -309,7 +308,7 @@ describe('log in', () => {
 
     await logIn(user)
 
-    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     // Only the domain is lowercased on the frontend; the backend lowercases the rest
     expect(calls[0].body).toEqual({ email: 'Ada@myhunter.cuny.edu', password: 'Secret123' })
     expect(localStorage.getItem('auth_token')).toBe(TOKEN)
@@ -356,12 +355,19 @@ describe('log in', () => {
 })
 
 describe('staying logged in', () => {
+  it('redirects visitors without an account away from spaces', async () => {
+    fakeBackend({})
+    renderApp('/spaces')
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  })
+
   it('restores the student after a refresh', async () => {
     localStorage.setItem('auth_token', TOKEN)
     fakeBackend({ 'GET /api/auth/me': { body: USER } })
     renderApp('/spaces')
 
-    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
   })
 
@@ -372,7 +378,7 @@ describe('staying logged in', () => {
     })
     renderApp('/spaces')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
 
@@ -381,7 +387,7 @@ describe('staying logged in', () => {
     fakeBackend({ 'GET /api/auth/me': 'network-error' })
     renderApp('/spaces')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(localStorage.getItem('auth_token')).toBe(TOKEN)
   })
 

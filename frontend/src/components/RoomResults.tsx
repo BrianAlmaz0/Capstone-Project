@@ -1,4 +1,5 @@
 import type { SearchCriteria } from '../state/studentWorkflow'
+import { useEffect, useRef, useState } from 'react'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult } from '../types/room'
 import type { RoomQueryStatus } from '../utils/search'
@@ -22,14 +23,34 @@ function RoomResults({
   resultStatus,
   failureMessage,
 }: RoomResultsProps) {
+  const headerRef = useRef<HTMLElement>(null)
+  const [showBackToTop, setShowBackToTop] = useState(false)
   const resultLabel = criteria.time
     ? rooms.length === 1 ? 'available space' : 'available spaces'
     : rooms.length === 1 ? 'space' : 'spaces'
   const floorLabel = criteria.floor ? `, floor ${criteria.floor}` : ''
 
+  useEffect(() => {
+    function updateBackToTopVisibility() {
+      setShowBackToTop((headerRef.current?.getBoundingClientRect().bottom ?? 0) < 0)
+    }
+
+    updateBackToTopVisibility()
+    window.addEventListener('scroll', updateBackToTopVisibility, { passive: true })
+    window.addEventListener('resize', updateBackToTopVisibility)
+    return () => {
+      window.removeEventListener('scroll', updateBackToTopVisibility)
+      window.removeEventListener('resize', updateBackToTopVisibility)
+    }
+  }, [])
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   return (
     <section className="room-results" aria-labelledby="room-results-title" aria-live="polite">
-      <header className="room-results__header">
+      <header className="room-results__header" ref={headerRef}>
         <h2 id="room-results-title">
           {resultStatus === 'ready' ? `${rooms.length} ${resultLabel}` : 'No rooms to show'}
         </h2>
@@ -68,6 +89,17 @@ function RoomResults({
             />
           ))}
         </div>
+      )}
+      {showBackToTop && (
+        <button
+          aria-label="Back to top"
+          className="room-results__back-to-top"
+          type="button"
+          onClick={scrollToTop}
+        >
+          <span className="room-results__back-to-top-arrow" aria-hidden="true">↑</span>
+          <span>To top</span>
+        </button>
       )}
     </section>
   )
