@@ -194,16 +194,21 @@ test('rejects incomplete and mismatched dataset files', () => {
   );
 });
 
-test('normalizes the complete October 4 dataset without errors', () => {
+// The committed data changes with every refresh, so this checks it loads whole, not its counts
+// (test/committed-data.test.js checks the rest)
+test('normalizes the committed dataset without errors', () => {
   const sections = readJson('data/hunter-all-subjects-schedule.json');
   const rooms = readJson('data/hunter-room-inventory.json');
   const summary = readJson('data/scrape-summary.json');
   const normalized = normalizeScheduleData({ sections, rooms, summary });
 
-  assert.equal(normalized.sections.length, 846);
-  assert.equal(normalized.rooms.length, 218);
+  assert.equal(normalized.sections.length, sections.length);
+  assert.equal(normalized.rooms.length, rooms.length);
   assert.ok(normalized.sections.every((item) => item.classNumber && item.meetingBlocks.length));
-  assert.deepEqual(normalized.terms.map((item) => item.term), ['2026 Fall Term']);
+  assert.deepEqual(
+    normalized.terms.map((item) => item.term),
+    summary.terms.map((item) => item.term),
+  );
 });
 
 function room(name, building, floor) {
