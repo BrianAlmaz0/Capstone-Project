@@ -40,4 +40,5 @@ describe('room results states', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The schedule service did not respond.')
     expect(screen.queryByText(/N-201/)).not.toBeInTheDocument()
   })
+
 })

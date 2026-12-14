@@ -146,9 +146,9 @@ describe('student workflow', () => {
     expect(screen.getByRole('heading', { name: 'Availability' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Back to results' }))
-    expect(screen.getByLabelText('Building')).toHaveValue('North Building')
-    expect(screen.getByLabelText('Floor')).toHaveValue('2')
-    expect(screen.getByText('Available for 1 hour 30 minutes')).toBeInTheDocument()
+    expect(screen.getByLabelText('Building')).toHaveValue('')
+    expect(screen.getByLabelText('Floor')).toHaveValue('')
+    expect(screen.queryByText('Available for 1 hour 30 minutes')).not.toBeInTheDocument()
   })
 
   it('adds a favorite from results and removes it from the saved page', async () => {

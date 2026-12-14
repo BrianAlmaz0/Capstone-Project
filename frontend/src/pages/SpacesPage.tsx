@@ -26,21 +26,18 @@ function SpacesPage() {
     setDay,
     setTime,
     setFloor,
+    resetSearch,
     setSubmittedSearch,
     setSearchResults,
-    latestRooms,
-    availabilityByRoomId: savedAvailabilityByRoomId,
   } = useStudentWorkflow()
   const [errors, setErrors] = useState<ReturnType<typeof validateSearch>>({})
   const [filters, setFilters] = useState<AvailabilityFilters | null>(null)
   const [filterError, setFilterError] = useState('')
-  const [rooms, setRooms] = useState<RoomResult[]>([...latestRooms])
+  const [rooms, setRooms] = useState<RoomResult[]>([])
   const [availabilityByRoomId, setAvailabilityByRoomId] = useState<
     Record<string, RoomAvailability>
-  >({ ...savedAvailabilityByRoomId })
-  const [resultStatus, setResultStatus] = useState<RoomQueryStatus | null>(
-    search.submitted ? (latestRooms.length > 0 ? 'ready' : 'no-match') : null,
-  )
+  >({})
+  const [resultStatus, setResultStatus] = useState<RoomQueryStatus | null>(null)
   const [failureMessage, setFailureMessage] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const floorOptions = filters?.floorsByBuilding[search.building] ?? []
@@ -63,6 +60,10 @@ function SpacesPage() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    resetSearch()
+  }, [resetSearch])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -280,7 +281,7 @@ function SpacesPage() {
                   ? `Today’s search hours have ended. Defaulting to ${defaultMoment.dayLabel} at 7:00 AM.`
                   : defaultMoment.adjustment === 'before-open'
                     ? 'Search hours have not started. Defaulting to today at 7:00 AM.'
-                    : 'Defaults to the current New York time. Search from 7:00 AM to 11:00 PM.'}
+                    : 'Search from 7:00 AM to 11:00 PM.'}
               </p>
               {errors.time && (
                 <p className="spaces-search__error" id="spaces-time-error" role="alert">

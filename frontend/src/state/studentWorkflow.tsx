@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { RoomAvailability } from '../types/availability'
 import type { RoomResult } from '../types/room'
 import { defaultSearchMoment } from '../utils/search'
@@ -24,6 +24,7 @@ type StudentWorkflowContextValue = {
   setDay: (day: string) => void
   setTime: (time: string) => void
   setFloor: (floor: string) => void
+  resetSearch: () => void
   setSubmittedSearch: (criteria: SearchCriteria | null) => void
   roomsById: Readonly<Record<string, RoomResult>>
   latestRooms: readonly RoomResult[]
@@ -58,6 +59,24 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
   const [availabilityByRoomId, setAvailabilityByRoomId] = useState<
     Record<string, RoomAvailability>
   >({})
+  const resetSearch = useCallback(() => {
+    setSearch(initialSearch())
+    setLatestRooms([])
+    setAvailabilityByRoomId({})
+  }, [])
+  const setSubmittedSearch = useCallback((submitted: SearchCriteria | null) => {
+    setSearch((current) => ({ ...current, submitted }))
+  }, [])
+  const setSearchResults = useCallback((rooms: readonly RoomResult[], availability: Readonly<Record<string, RoomAvailability>>) => {
+    setLatestRooms([...rooms])
+    setRoomsById((current) => ({
+      ...current,
+      ...Object.fromEntries(rooms.map((room) => [room.id, room])),
+    }))
+    // Replaced, not merged: every entry is labelled with the latest search's day and time,
+    // so an entry left over from an earlier search would describe the wrong moment
+    setAvailabilityByRoomId({ ...availability })
+  }, [])
 
   const value = useMemo<StudentWorkflowContextValue>(
     () => ({
@@ -79,22 +98,12 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
       setFloor: (floor) => {
         setSearch((current) => ({ ...current, floor, submitted: null }))
       },
-      setSubmittedSearch: (submitted) => {
-        setSearch((current) => ({ ...current, submitted }))
-      },
+      setSubmittedSearch,
+      resetSearch,
       roomsById,
       latestRooms,
       availabilityByRoomId,
-      setSearchResults: (rooms, availability) => {
-        setLatestRooms([...rooms])
-        setRoomsById((current) => ({
-          ...current,
-          ...Object.fromEntries(rooms.map((room) => [room.id, room])),
-        }))
-        // Replaced, not merged: every entry is labelled with the latest search's day and time,
-        // so an entry left over from an earlier search would describe the wrong moment
-        setAvailabilityByRoomId({ ...availability })
-      },
+      setSearchResults,
       favoriteIds,
       isFavorite: (roomId) => favoriteIds.includes(roomId),
       toggleFavorite: (roomId) => {
@@ -105,7 +114,7 @@ export function StudentWorkflowProvider({ children }: { children: ReactNode }) {
         )
       },
     }),
-    [availabilityByRoomId, favoriteIds, latestRooms, roomsById, search],
+    [availabilityByRoomId, favoriteIds, latestRooms, resetSearch, roomsById, search, setSearchResults, setSubmittedSearch],
   )
 
   return (
