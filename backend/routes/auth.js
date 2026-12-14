@@ -24,6 +24,11 @@ const CUNY_EMAIL = new RegExp(
 const CODE_LIFETIME_MS = 5 * 60 * 1000; // a code works for 5 minutes
 const MAX_CODE_ATTEMPTS = 5; // wrong guesses allowed per code before a new one is needed
 const RESEND_COOLDOWN_MS = 60 * 1000; // at most one new code per minute
+// /verify-email and /resend-code reply with this for an account that is already verified
+const ALREADY_VERIFIED = Object.freeze({
+  error: 'This email is already verified. Log in instead.',
+  alreadyVerified: true,
+});
 
 // Kept short on purpose: reads are not checked against the database, so a deleted account's
 // token can still read until it expires (writes are refused: middleware/rejectDeletedAccounts.js).
@@ -121,9 +126,22 @@ export default function authRouter(db) {
     } catch (err) {
       // Also covers unverified accounts. If someone else signed up with this email first, the owner
       // takes it over at /verify-email, which sets the password chosen by whoever has the code.
+      // alreadyVerified tells the sign-up page whether to offer verifying the email. It reveals no
+      // more than /verify-email and /resend-code already do.
       if (err.code === DUPLICATE_KEY) {
+        const existing = await users.findOne(
+          { email: normalizedEmail },
+          { projection: { isVerified: 1 } },
+        );
+        if (existing?.isVerified) {
+          return res.status(409).json({
+            error: 'A user with that email already exists. Log in instead.',
+            alreadyVerified: true,
+          });
+        }
         return res.status(409).json({
           error: 'A user with that email already exists. If it is not verified yet, use /api/auth/resend-code',
+          alreadyVerified: false,
         });
       }
       throw err;
@@ -165,7 +183,7 @@ export default function authRouter(db) {
     }
     const user = await users.findOne({ email: normalizeEmail(email) });
     if (!forReset && user?.isVerified) {
-      return res.status(400).json({ error: 'This email is already verified. Log in instead.' });
+      return res.status(400).json(ALREADY_VERIFIED);
     }
     if (!user?.verificationCodeHash || user.verificationExpiresAt < new Date()) {
       return res.status(400).json({ error: 'Invalid or expired code. Request a new one.' });
@@ -194,9 +212,12 @@ export default function authRouter(db) {
     res.json({ user: publicUser(user), token: createToken(user) });
   }
 
-  // POST send a new verification code (replaces the old one)
+  // POST send a new verification code (replaces the old one). A verified account gets an error
+  // instead, the same one /verify-email gives. This reveals no more than /verify-email and
+  // /signup already do.
   router.post('/resend-code', limits.resendCode, (req, res) =>
     sendNewCode(req, res, {
+      refuse: (user) => user.isVerified && ALREADY_VERIFIED,
       wanted: (user) => !user.isVerified,
       send: sendVerificationCode,
       reply: 'If that account is waiting for verification, a new code has been sent.',
@@ -213,13 +234,15 @@ export default function authRouter(db) {
     }),
   );
 
-  async function sendNewCode(req, res, { wanted, send, reply }) {
+  async function sendNewCode(req, res, { refuse, wanted, send, reply }) {
     const { email } = req.body ?? {};
     if (typeof email !== 'string') {
       return res.status(400).json({ error: 'email is required' });
     }
     // Same reply whether or not the account exists, so this can't be used to look up emails
     const user = await users.findOne({ email: normalizeEmail(email) });
+    const refusal = user && refuse?.(user);
+    if (refusal) return res.status(400).json(refusal);
     // The email check catches accounts created before signup checked addresses strictly
     if (!user || !wanted(user) || !isCunyEmail(user.email)) return res.json({ message: reply });
 
