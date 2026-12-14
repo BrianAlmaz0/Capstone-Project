@@ -1,5 +1,8 @@
 // The one way the frontend calls the backend. In development, Vite forwards /api to the backend
 // (vite.config.ts).
+// In production, VITE_API_URL can point at a separately deployed API (for example, Render).
+// Leave it unset locally so the Vite proxy continues to handle relative /api requests.
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
 // Thrown for any reply that isn't OK, and when the server can't be reached (status 0).
 // `message` is the backend's { error } text, ready to show to the student.
@@ -51,7 +54,7 @@ export async function apiRequest<T>(
 
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),

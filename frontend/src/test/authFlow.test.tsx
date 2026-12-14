@@ -144,6 +144,24 @@ describe('sign up', () => {
     expect(within(message).getByRole('link', { name: 'verify your email' })).toBeInTheDocument()
   })
 
+  it('only offers to log in when the registered email is already verified', async () => {
+    fakeBackend({
+      'POST /api/auth/signup': {
+        status: 409,
+        body: { error: 'A user with that email already exists. Log in instead.', alreadyVerified: true },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await fillSignUp(user)
+
+    const message = await screen.findByRole('alert')
+    expect(message).toHaveTextContent('An account with this email already exists.')
+    expect(within(message).getByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(within(message).queryByRole('link', { name: 'verify your email' })).not.toBeInTheDocument()
+  })
+
   it('shows a message when the server cannot be reached', async () => {
     fakeBackend({ 'POST /api/auth/signup': 'network-error' })
     const user = userEvent.setup()
@@ -183,7 +201,6 @@ describe('email verification', () => {
     await enterCode(user, '123456')
 
     expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Find a Study Space' })).toBeInTheDocument()
     expect(calls[0]).toEqual({
       key: 'POST /api/auth/verify-email',
@@ -248,6 +265,51 @@ describe('email verification', () => {
     expect(calls).toEqual([{ key: 'POST /api/auth/resend-code', body: { email: EMAIL } }])
   })
 
+  it('sends a logged-in student to the spaces page instead', async () => {
+    localStorage.setItem('auth_token', TOKEN)
+    fakeBackend({ 'GET /api/auth/me': { body: USER } })
+    renderApp(verifyPage())
+
+    expect(await screen.findByRole('heading', { name: 'Find a Study Space' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Verify your email' })).not.toBeInTheDocument()
+  })
+
+  it('tells a verified student to log in when they ask for a new code', async () => {
+    fakeBackend({
+      'POST /api/auth/resend-code': {
+        status: 400,
+        body: { error: 'This email is already verified. Log in instead.', alreadyVerified: true },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await user.click(screen.getByRole('button', { name: 'Resend code' }))
+
+    expect(await screen.findByRole('heading', { name: 'Already verified' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(`${EMAIL} is already verified`)
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByRole('button', { name: /Resend code/ })).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('verify_email')).toBeNull()
+  })
+
+  it('tells a verified student to log in when they submit a code', async () => {
+    fakeBackend({
+      'POST /api/auth/verify-email': {
+        status: 400,
+        body: { error: 'This email is already verified. Log in instead.', alreadyVerified: true },
+      },
+    })
+    const user = userEvent.setup()
+    renderApp(verifyPage())
+
+    await choosePassword(user)
+    await enterCode(user, '123456')
+
+    expect(await screen.findByRole('heading', { name: 'Already verified' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verify Email' })).not.toBeInTheDocument()
+  })
+
   it('shows the backend message when a new code is requested too soon', async () => {
     fakeBackend({
       'POST /api/auth/resend-code': {
@@ -309,7 +371,7 @@ describe('log in', () => {
 
     await logIn(user)
 
-    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     // Only the domain is lowercased on the frontend; the backend lowercases the rest
     expect(calls[0].body).toEqual({ email: 'Ada@myhunter.cuny.edu', password: 'Secret123' })
     expect(localStorage.getItem('auth_token')).toBe(TOKEN)
@@ -356,12 +418,19 @@ describe('log in', () => {
 })
 
 describe('staying logged in', () => {
+  it('redirects visitors without an account away from spaces', async () => {
+    fakeBackend({})
+    renderApp('/spaces')
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  })
+
   it('restores the student after a refresh', async () => {
     localStorage.setItem('auth_token', TOKEN)
     fakeBackend({ 'GET /api/auth/me': { body: USER } })
     renderApp('/spaces')
 
-    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Log out' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
   })
 
@@ -372,7 +441,7 @@ describe('staying logged in', () => {
     })
     renderApp('/spaces')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
 
@@ -381,7 +450,7 @@ describe('staying logged in', () => {
     fakeBackend({ 'GET /api/auth/me': 'network-error' })
     renderApp('/spaces')
 
-    expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(localStorage.getItem('auth_token')).toBe(TOKEN)
   })
 

@@ -32,8 +32,7 @@
 }
 
 .app-navigation__link,
-.app-navigation__button,
-.app-navigation__user {
+.app-navigation__button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -45,12 +44,6 @@
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
-}
-
-.app-navigation__user {
-  font-weight: 400;
-  max-width: 12rem;
-  overflow-wrap: anywhere;
 }
 
 .app-navigation__link.is-active {
@@ -204,6 +197,61 @@
 .room-results__header p {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
+}
+
+.room-results__back-to-top {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 7rem;
+  height: 4.5rem;
+  gap: .6rem;
+  padding: .5rem;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  background: rgb(255 199 42 / 78%);
+  border: 0;
+  border-radius: 3.5rem 3.5rem 0 0;
+  backdrop-filter: blur(4px);
+  transform: translateX(-50%);
+  animation: room-results-back-to-top-enter 420ms ease-out both;
+  cursor: pointer;
+}
+
+.room-results__back-to-top:hover {
+  background: rgb(255 199 42 / 92%);
+}
+
+.room-results__back-to-top-arrow {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+@keyframes room-results-back-to-top-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-results__back-to-top {
+    animation: none;
+  }
 }
 
 .room-results__development-note {
@@ -1163,13 +1211,6 @@
   .app-navigation__button {
     padding-inline: var(--space-2);
     font-size: .8125rem;
-  }
-
-  .app-navigation__user {
-    flex: 1 1 calc(100% - 5rem);
-    padding-block: var(--space-2);
-    font-size: .8125rem;
-    max-width: none;
   }
 
   .app-navigation__button {

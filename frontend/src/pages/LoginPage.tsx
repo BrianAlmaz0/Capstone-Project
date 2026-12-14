@@ -111,7 +111,7 @@ function LoginPage() {
                 {errors.password}
               </p>
             )}
-            <Link className="auth-form__link" to="/forgot-password" state={{ email }}>
+            <Link className="auth-form__link auth-form__forgot-password" to="/forgot-password" state={{ email }}>
               Forgot password?
             </Link>
           </div>
@@ -131,12 +131,6 @@ function LoginPage() {
           Don&apos;t have an account?
           <Link className="auth-form__link" to="/signup">
             Sign up
-          </Link>
-        </p>
-        <p className="auth-form__account-navigation">
-          Looking for a study space?
-          <Link className="auth-form__link" to="/spaces">
-            Browse spaces
           </Link>
         </p>
       </div>

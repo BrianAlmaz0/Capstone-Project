@@ -31,6 +31,28 @@ if (TRUST_PROXY) {
 }
 app.use(express.json());
 
+// The production frontend can be hosted separately from this API (for example on Vercel).
+// Set ALLOWED_ORIGINS to a comma-separated list of exact origins, such as
+// https://my-project.vercel.app. Leaving it empty preserves same-origin local development.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin && allowedOrigins.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  }
+
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ message: 'Hunter Study Space Finder API is running' });
 });

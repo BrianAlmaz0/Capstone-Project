@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../state/auth'
 import { StudentWorkflowProvider } from '../state/studentWorkflow'
@@ -45,16 +45,26 @@ const filters = {
   },
 }
 
+const signedInUser = {
+  _id: 'student-1',
+  name: 'Ada Lovelace',
+  email: 'ada@myhunter.cuny.edu',
+  role: 'student' as const,
+  status: 'active' as const,
+}
+
 function jsonResponse(body: unknown) {
   const text = async () => JSON.stringify(body)
   return { ok: true, status: 200, json: async () => body, text } as Response
 }
 
 beforeEach(() => {
+  localStorage.setItem('auth_token', 'test-token')
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
+      if (url === '/api/auth/me') return jsonResponse(signedInUser)
       if (url === '/api/availability/filters') return jsonResponse(filters)
 
       const query = new URL(url, 'http://localhost').searchParams
@@ -82,6 +92,11 @@ beforeEach(() => {
       return jsonResponse({ results, metadata: filters.metadata })
     }),
   )
+})
+
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
 })
 
 async function searchNorthAtTwo() {

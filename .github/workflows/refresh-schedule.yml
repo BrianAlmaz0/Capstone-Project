@@ -42,6 +42,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Before the scrape, so broken code stops the run before the long scrape starts. This runs
+      # on the data already on main; the new data is checked after the scrape.
+      - name: Run the scraper tests
+        run: npm test
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -49,8 +54,11 @@ jobs:
       - name: Scrape
         run: npm run scrape
 
-      - name: Run the scraper tests
-        run: npm test
+      # Checks rules every good refresh keeps (no exact counts): each term's counts and dates
+      # match its sections, every section's room is listed, rooms are never removed, and the
+      # data loads in the engine.
+      - name: Check the new data
+        run: node --test test/committed-data.test.js
 
       # Fails on incomplete terms, big section drops, lost rooms, or sections with no room.
       - name: Safety check

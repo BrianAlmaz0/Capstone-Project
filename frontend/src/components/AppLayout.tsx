@@ -17,12 +17,16 @@ function AppLayout({ children }: AppLayoutProps) {
     navigate('/login')
   }
 
+  function handleBrandClick() {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#app-content">Skip to main content</a>
       <header className="app-header">
         <div className="app-header__inner">
-          <Link className="app-brand" to="/spaces">
+          <Link className="app-brand" to="/spaces" onClick={handleBrandClick}>
             <span className="service-wordmark"><strong>Hunter College</strong><span>Study Space Finder</span></span>
           </Link>
 
@@ -52,12 +56,9 @@ function AppLayout({ children }: AppLayoutProps) {
             {/* Nothing is shown here while a saved login is being checked, so "Log in" doesn't flash */}
             {!isRestoring &&
               (user ? (
-                <>
-                  <span className="app-navigation__user">{user.name}</span>
-                  <button className="app-navigation__button" type="button" onClick={handleLogOut}>
-                    Log out
-                  </button>
-                </>
+                <button className="app-navigation__button" type="button" onClick={handleLogOut}>
+                  Log out
+                </button>
               ) : (
                 <NavLink
                   className={({ isActive }) =>
