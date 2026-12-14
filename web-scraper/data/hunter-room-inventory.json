@@ -1,11 +1,19 @@
 [
   {
+    "room": "Baker BTB210",
+    "building": "Baker Building",
+    "floor": 2,
+    "normalizedRoomName": "baker-btb210",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
     "room": "Baker BTB220",
     "building": "Baker Building",
     "floor": 2,
     "normalizedRoomName": "baker-btb220",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Baker BTB230",
@@ -13,7 +21,23 @@
     "floor": 2,
     "normalizedRoomName": "baker-btb230",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "Baker BTB240",
+    "building": "Baker Building",
+    "floor": 2,
+    "normalizedRoomName": "baker-btb240",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "Baker BTB260",
+    "building": "Baker Building",
+    "floor": 2,
+    "normalizedRoomName": "baker-btb260",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Baker BTB330",
@@ -21,7 +45,7 @@
     "floor": 3,
     "normalizedRoomName": "baker-btb330",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Baker BTB420",
@@ -29,7 +53,15 @@
     "floor": 4,
     "normalizedRoomName": "baker-btb420",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "Baker BTB430",
+    "building": "Baker Building",
+    "floor": 4,
+    "normalizedRoomName": "baker-btb430",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Baker BTB460",
@@ -45,7 +77,7 @@
     "floor": 6,
     "normalizedRoomName": "baker-btb620",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Baker BTB680",
@@ -53,7 +85,7 @@
     "floor": 6,
     "normalizedRoomName": "baker-btb680",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E109",
@@ -77,7 +109,7 @@
     "floor": 5,
     "normalizedRoomName": "east-bldg-e511",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E512",
@@ -85,7 +117,7 @@
     "floor": 5,
     "normalizedRoomName": "east-bldg-e512",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E602A",
@@ -93,7 +125,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e602a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E617",
@@ -101,7 +133,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e617",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E618A",
@@ -109,7 +141,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e618a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E619A",
@@ -117,7 +149,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e619a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E620A",
@@ -125,7 +157,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e620a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E631A",
@@ -133,7 +165,7 @@
     "floor": 6,
     "normalizedRoomName": "east-bldg-e631a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E819",
@@ -141,7 +173,7 @@
     "floor": 8,
     "normalizedRoomName": "east-bldg-e819",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E920",
@@ -149,7 +181,7 @@
     "floor": 9,
     "normalizedRoomName": "east-bldg-e920",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E921",
@@ -157,7 +189,7 @@
     "floor": 9,
     "normalizedRoomName": "east-bldg-e921",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E922",
@@ -165,7 +197,7 @@
     "floor": 9,
     "normalizedRoomName": "east-bldg-e922",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E1203",
@@ -173,7 +205,7 @@
     "floor": 12,
     "normalizedRoomName": "east-bldg-e1203",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E1218",
@@ -181,7 +213,15 @@
     "floor": 12,
     "normalizedRoomName": "east-bldg-e1218",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "East Bldg E1220",
+    "building": "East Building",
+    "floor": 12,
+    "normalizedRoomName": "east-bldg-e1220",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E1431",
@@ -189,7 +229,7 @@
     "floor": 14,
     "normalizedRoomName": "east-bldg-e1431",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg E1442",
@@ -197,7 +237,7 @@
     "floor": 14,
     "normalizedRoomName": "east-bldg-e1442",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "East Bldg EB118",
@@ -213,7 +253,7 @@
     "floor": 1,
     "normalizedRoomName": "east-bldg-eb121",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 118",
@@ -221,7 +261,7 @@
     "floor": 1,
     "normalizedRoomName": "north-bldg-118",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 305",
@@ -229,7 +269,7 @@
     "floor": 3,
     "normalizedRoomName": "north-bldg-305",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 306",
@@ -237,7 +277,7 @@
     "floor": 3,
     "normalizedRoomName": "north-bldg-306",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 320",
@@ -245,7 +285,7 @@
     "floor": 3,
     "normalizedRoomName": "north-bldg-320",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 404",
@@ -253,7 +293,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-404",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 405",
@@ -261,7 +301,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-405",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 406",
@@ -269,7 +309,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-406",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 407",
@@ -277,7 +317,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-407",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 424",
@@ -285,7 +325,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-424",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 431",
@@ -293,7 +333,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-431",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 436",
@@ -301,7 +341,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-436",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 470D",
@@ -309,7 +349,7 @@
     "floor": 4,
     "normalizedRoomName": "north-bldg-470d",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 502",
@@ -317,7 +357,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-502",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 503",
@@ -325,7 +365,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-503",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 503A",
@@ -333,7 +373,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-503a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 504",
@@ -341,7 +381,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-504",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 506",
@@ -349,7 +389,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-506",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 507",
@@ -357,7 +397,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-507",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 510",
@@ -373,7 +413,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-531",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 535",
@@ -381,7 +421,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-535",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 536",
@@ -389,7 +429,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-536",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 537",
@@ -397,7 +437,7 @@
     "floor": 5,
     "normalizedRoomName": "north-bldg-537",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 543",
@@ -421,7 +461,7 @@
     "floor": 6,
     "normalizedRoomName": "north-bldg-612",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 635A",
@@ -429,7 +469,7 @@
     "floor": 6,
     "normalizedRoomName": "north-bldg-635a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 710",
@@ -453,7 +493,7 @@
     "floor": 7,
     "normalizedRoomName": "north-bldg-717",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 730",
@@ -469,7 +509,15 @@
     "floor": 8,
     "normalizedRoomName": "north-bldg-812",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "North Bldg 918B",
+    "building": "North Building",
+    "floor": 9,
+    "normalizedRoomName": "north-bldg-918b",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 926C",
@@ -477,7 +525,7 @@
     "floor": 9,
     "normalizedRoomName": "north-bldg-926c",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 937",
@@ -485,7 +533,7 @@
     "floor": 9,
     "normalizedRoomName": "north-bldg-937",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 938",
@@ -517,7 +565,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1001c",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1001D",
@@ -525,7 +573,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1001d",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1001E",
@@ -533,7 +581,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1001e",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1001F",
@@ -541,7 +589,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1001f",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1004",
@@ -549,7 +597,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1004",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1021",
@@ -565,7 +613,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1022",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1028",
@@ -573,7 +621,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1028",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1036",
@@ -581,7 +629,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1036",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1090B-1",
@@ -589,7 +637,7 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1090b-1",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1090B-2",
@@ -597,7 +645,15 @@
     "floor": 10,
     "normalizedRoomName": "north-bldg-1090b-2",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "North Bldg 1230A",
+    "building": "North Building",
+    "floor": 12,
+    "normalizedRoomName": "north-bldg-1230a",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1239",
@@ -613,7 +669,7 @@
     "floor": 13,
     "normalizedRoomName": "north-bldg-1305g",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1311",
@@ -621,7 +677,7 @@
     "floor": 13,
     "normalizedRoomName": "north-bldg-1311",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1318",
@@ -637,7 +693,7 @@
     "floor": 14,
     "normalizedRoomName": "north-bldg-1403",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1404B",
@@ -648,12 +704,20 @@
     "lastSeenTerm": "2026 Fall Term"
   },
   {
+    "room": "North Bldg 1413A",
+    "building": "North Building",
+    "floor": 14,
+    "normalizedRoomName": "north-bldg-1413a",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
     "room": "North Bldg 1501",
     "building": "North Building",
     "floor": 15,
     "normalizedRoomName": "north-bldg-1501",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1502",
@@ -661,7 +725,7 @@
     "floor": 15,
     "normalizedRoomName": "north-bldg-1502",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1503",
@@ -669,7 +733,7 @@
     "floor": 15,
     "normalizedRoomName": "north-bldg-1503",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1516",
@@ -677,7 +741,7 @@
     "floor": 15,
     "normalizedRoomName": "north-bldg-1516",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1527",
@@ -685,7 +749,7 @@
     "floor": 15,
     "normalizedRoomName": "north-bldg-1527",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1602",
@@ -693,7 +757,7 @@
     "floor": 16,
     "normalizedRoomName": "north-bldg-1602",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 1603",
@@ -701,7 +765,23 @@
     "floor": 16,
     "normalizedRoomName": "north-bldg-1603",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "North Bldg 1604",
+    "building": "North Building",
+    "floor": 16,
+    "normalizedRoomName": "north-bldg-1604",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "North Bldg 11003",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11003",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 11005",
@@ -709,7 +789,15 @@
     "floor": 11,
     "normalizedRoomName": "north-bldg-11005",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "North Bldg 11034A",
+    "building": "North Building",
+    "floor": 11,
+    "normalizedRoomName": "north-bldg-11034a",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 11072",
@@ -717,7 +805,7 @@
     "floor": 11,
     "normalizedRoomName": "north-bldg-11072",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 11083",
@@ -725,7 +813,7 @@
     "floor": 11,
     "normalizedRoomName": "north-bldg-11083",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg 11106",
@@ -741,7 +829,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c002",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C004",
@@ -749,7 +837,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c004",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C100",
@@ -765,7 +853,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c101",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C102",
@@ -781,7 +869,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c103",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C104",
@@ -789,7 +877,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c104",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C106",
@@ -797,7 +885,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c106",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C107",
@@ -805,7 +893,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c107",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C108",
@@ -821,7 +909,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c109",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C110",
@@ -829,7 +917,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c110",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C111",
@@ -837,7 +925,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c111",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C112",
@@ -845,7 +933,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c112",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C113",
@@ -853,7 +941,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c113",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "North Bldg C114",
@@ -861,7 +949,7 @@
     "floor": "C",
     "normalizedRoomName": "north-bldg-c114",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Roosevelt 202",
@@ -869,7 +957,7 @@
     "floor": 2,
     "normalizedRoomName": "roosevelt-202",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Roosevelt 204",
@@ -877,7 +965,7 @@
     "floor": 2,
     "normalizedRoomName": "roosevelt-204",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Roosevelt 304",
@@ -885,7 +973,7 @@
     "floor": 3,
     "normalizedRoomName": "roosevelt-304",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "Silberman 115",
@@ -1029,7 +1117,7 @@
     "floor": 1,
     "normalizedRoomName": "thomhunter-109",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 118",
@@ -1037,7 +1125,7 @@
     "floor": 1,
     "normalizedRoomName": "thomhunter-118",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 405",
@@ -1045,7 +1133,7 @@
     "floor": 4,
     "normalizedRoomName": "thomhunter-405",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 407",
@@ -1053,7 +1141,7 @@
     "floor": 4,
     "normalizedRoomName": "thomhunter-407",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 408",
@@ -1069,7 +1157,7 @@
     "floor": 4,
     "normalizedRoomName": "thomhunter-412",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 414",
@@ -1085,7 +1173,7 @@
     "floor": 5,
     "normalizedRoomName": "thomhunter-518",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 520",
@@ -1093,7 +1181,7 @@
     "floor": 5,
     "normalizedRoomName": "thomhunter-520",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 601",
@@ -1101,7 +1189,7 @@
     "floor": 6,
     "normalizedRoomName": "thomhunter-601",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 609",
@@ -1109,7 +1197,7 @@
     "floor": 6,
     "normalizedRoomName": "thomhunter-609",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "ThomHunter 700",
@@ -1125,7 +1213,7 @@
     "floor": 1,
     "normalizedRoomName": "west-bldg-w113",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W117",
@@ -1133,7 +1221,7 @@
     "floor": 1,
     "normalizedRoomName": "west-bldg-w117",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W204",
@@ -1141,7 +1229,7 @@
     "floor": 2,
     "normalizedRoomName": "west-bldg-w204",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W205",
@@ -1149,7 +1237,7 @@
     "floor": 2,
     "normalizedRoomName": "west-bldg-w205",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W206",
@@ -1157,7 +1245,7 @@
     "floor": 2,
     "normalizedRoomName": "west-bldg-w206",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W207",
@@ -1165,7 +1253,7 @@
     "floor": 2,
     "normalizedRoomName": "west-bldg-w207",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W208",
@@ -1173,7 +1261,7 @@
     "floor": 2,
     "normalizedRoomName": "west-bldg-w208",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W217",
@@ -1197,7 +1285,7 @@
     "floor": 3,
     "normalizedRoomName": "west-bldg-w309",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W404",
@@ -1205,7 +1293,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w404",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W405",
@@ -1213,7 +1301,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w405",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W406",
@@ -1221,7 +1309,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w406",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W407",
@@ -1229,7 +1317,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w407",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W408",
@@ -1237,7 +1325,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w408",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W409",
@@ -1245,7 +1333,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w409",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W410",
@@ -1253,7 +1341,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w410",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W411",
@@ -1261,7 +1349,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w411",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W412",
@@ -1269,7 +1357,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w412",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W413",
@@ -1277,7 +1365,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w413",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W415",
@@ -1285,7 +1373,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w415",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W424",
@@ -1293,7 +1381,7 @@
     "floor": 4,
     "normalizedRoomName": "west-bldg-w424",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W503",
@@ -1301,7 +1389,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w503",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W504",
@@ -1309,7 +1397,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w504",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W505",
@@ -1317,7 +1405,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w505",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W506",
@@ -1325,7 +1413,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w506",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W507",
@@ -1333,7 +1421,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w507",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W508",
@@ -1341,7 +1429,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w508",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W509",
@@ -1349,7 +1437,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w509",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W509A",
@@ -1357,7 +1445,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w509a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W509B",
@@ -1365,7 +1453,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w509b",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W509C",
@@ -1373,7 +1461,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w509c",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W511",
@@ -1381,7 +1469,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w511",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W522",
@@ -1389,7 +1477,7 @@
     "floor": 5,
     "normalizedRoomName": "west-bldg-w522",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W603",
@@ -1397,7 +1485,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w603",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W604",
@@ -1405,7 +1493,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w604",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W605",
@@ -1413,7 +1501,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w605",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W606",
@@ -1421,7 +1509,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w606",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W608",
@@ -1437,7 +1525,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w609",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W610",
@@ -1445,7 +1533,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w610",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W611",
@@ -1453,7 +1541,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w611",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W615",
@@ -1461,7 +1549,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w615",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W619",
@@ -1469,7 +1557,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w619",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W623",
@@ -1477,7 +1565,7 @@
     "floor": 6,
     "normalizedRoomName": "west-bldg-w623",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W704",
@@ -1485,7 +1573,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w704",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W705",
@@ -1493,7 +1581,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w705",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W706",
@@ -1501,7 +1589,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w706",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W707A",
@@ -1509,7 +1597,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w707a",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W707B",
@@ -1517,7 +1605,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w707b",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W707C",
@@ -1525,7 +1613,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w707c",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W708",
@@ -1533,7 +1621,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w708",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W709",
@@ -1541,7 +1629,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w709",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W714",
@@ -1549,7 +1637,7 @@
     "floor": 7,
     "normalizedRoomName": "west-bldg-w714",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W938",
@@ -1557,7 +1645,7 @@
     "floor": 9,
     "normalizedRoomName": "west-bldg-w938",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W945",
@@ -1565,7 +1653,7 @@
     "floor": 9,
     "normalizedRoomName": "west-bldg-w945",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1007",
@@ -1581,7 +1669,7 @@
     "floor": 10,
     "normalizedRoomName": "west-bldg-w1032",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1111",
@@ -1589,7 +1677,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1111",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1119",
@@ -1597,7 +1685,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1119",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1133",
@@ -1605,7 +1693,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1133",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1134",
@@ -1613,7 +1701,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1134",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1137",
@@ -1621,7 +1709,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1137",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1142",
@@ -1629,7 +1717,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1142",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1143",
@@ -1637,7 +1725,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1143",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1146",
@@ -1645,7 +1733,7 @@
     "floor": 11,
     "normalizedRoomName": "west-bldg-w1146",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1222",
@@ -1653,7 +1741,7 @@
     "floor": 12,
     "normalizedRoomName": "west-bldg-w1222",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1242",
@@ -1661,7 +1749,7 @@
     "floor": 12,
     "normalizedRoomName": "west-bldg-w1242",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1324",
@@ -1669,7 +1757,15 @@
     "floor": 13,
     "normalizedRoomName": "west-bldg-w1324",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "West Bldg W1327",
+    "building": "West Building",
+    "floor": 13,
+    "normalizedRoomName": "west-bldg-w1327",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1337",
@@ -1677,7 +1773,7 @@
     "floor": 13,
     "normalizedRoomName": "west-bldg-w1337",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1344",
@@ -1685,7 +1781,7 @@
     "floor": 13,
     "normalizedRoomName": "west-bldg-w1344",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1441",
@@ -1693,7 +1789,7 @@
     "floor": 14,
     "normalizedRoomName": "west-bldg-w1441",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1537",
@@ -1709,7 +1805,7 @@
     "floor": 15,
     "normalizedRoomName": "west-bldg-w1543",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1631",
@@ -1717,7 +1813,7 @@
     "floor": 16,
     "normalizedRoomName": "west-bldg-w1631",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1639",
@@ -1725,7 +1821,7 @@
     "floor": 16,
     "normalizedRoomName": "west-bldg-w1639",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1640",
@@ -1733,7 +1829,7 @@
     "floor": 16,
     "normalizedRoomName": "west-bldg-w1640",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
   },
   {
     "room": "West Bldg W1731",
@@ -1741,6 +1837,14 @@
     "floor": 17,
     "normalizedRoomName": "west-bldg-w1731",
     "firstSeenTerm": "2026 Fall Term",
-    "lastSeenTerm": "2026 Fall Term"
+    "lastSeenTerm": "2027 Spring Term"
+  },
+  {
+    "room": "West Bldg WB130",
+    "building": "West Building",
+    "floor": "B",
+    "normalizedRoomName": "west-bldg-wb130",
+    "firstSeenTerm": "2027 Spring Term",
+    "lastSeenTerm": "2027 Spring Term"
   }
 ]
