@@ -22,7 +22,7 @@ function AppLayout({ children }: AppLayoutProps) {
       <a className="skip-link" href="#app-content">Skip to main content</a>
       <header className="app-header">
         <div className="app-header__inner">
-          <Link className="app-brand" to="/spaces">
+          <Link className="app-brand" to="/">
             <span className="service-wordmark"><strong>Hunter College</strong><span>Study Space Finder</span></span>
           </Link>
 
