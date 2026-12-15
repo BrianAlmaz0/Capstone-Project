@@ -375,6 +375,16 @@ Routes that need a login expect the header `Authorization: Bearer <token>`. Publ
 
    `EMAIL_PASS` is an **App Password**, not the normal Gmail password. To get one, turn on 2-Step Verification for the Google account, then create a password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Optionally, `EMAIL_FROM` changes the sender name (the default is `Hunter Study Spaces <EMAIL_USER>`).
 
+   On a host that blocks SMTP (including Render's free plan), use Resend's HTTPS API instead:
+
+   ```
+   EMAIL_PROVIDER=resend
+   RESEND_API_KEY=<a Resend sending API key>
+   EMAIL_FROM=Hunter Study Spaces <no-reply@your-verified-domain.com>
+   ```
+
+   `EMAIL_FROM` must use a domain verified in Resend. Keep `RESEND_API_KEY` only in the host's environment settings, never in Git.
+
    Codes are still printed in the terminal while Gmail is on, unless `NODE_ENV=production`. If an email can't be sent, signup still creates the account (the reply has `"emailSent": false`), and the student can request a new code with `resend-code`.
 
 3. **Install the packages and load the data:**
